@@ -111,38 +111,42 @@ export function SoldierDetail() {
 
   function refresh() {
     if (!id) return
+    let active = true
     setLoadError(null)
     getSoldier(id)
       .then((s) => {
+        if (!active) return
         setSoldier(s)
         setInviteEmail(s.personal_email ?? '')
-        if (s.profile_id) getProfileRole(s.profile_id).then(setAccountRole)
+        if (s.profile_id) getProfileRole(s.profile_id).then((r) => { if (active) setAccountRole(r) })
 
         getAttendanceHistory(s.id).then(({ history, rate }) => {
+          if (!active) return
           setAttendanceHistory(history)
           setAttendanceRate(rate)
         })
 
         loadReadinessSnapshot(s.id)
-          .then(setReadiness)
-          .catch(() => setReadiness(null))
+          .then((r) => { if (active) setReadiness(r) })
+          .catch(() => { if (active) setReadiness(null) })
 
         listAftTestsForSoldier(s.id)
-          .then(setAftTests)
-          .catch(() => setAftTests([]))
+          .then((t) => { if (active) setAftTests(t) })
+          .catch(() => { if (active) setAftTests([]) })
 
         listCounselingsForSoldier(s.id)
-          .then(setCounselings)
-          .catch(() => setCounselings([]))
+          .then((c) => { if (active) setCounselings(c) })
+          .catch(() => { if (active) setCounselings([]) })
 
         listWeaponsQualificationsForSoldier(s.id)
-          .then(setWeaponsQuals)
-          .catch(() => setWeaponsQuals([]))
+          .then((q) => { if (active) setWeaponsQuals(q) })
+          .catch(() => { if (active) setWeaponsQuals([]) })
       })
-      .catch((err) => setLoadError(errorMessage(err, 'Failed to load Soldier')))
+      .catch((err) => { if (active) setLoadError(errorMessage(err, 'Failed to load Soldier')) })
     listEditRequests()
-      .then((all) => setEditRequests(all.filter((r) => r.soldier_id === id && r.status === 'pending')))
-      .catch((err) => setLoadError(errorMessage(err, 'Failed to load edit requests')))
+      .then((all) => { if (active) setEditRequests(all.filter((r) => r.soldier_id === id && r.status === 'pending')) })
+      .catch((err) => { if (active) setLoadError(errorMessage(err, 'Failed to load edit requests')) })
+    return () => { active = false }
   }
 
   useEffect(refresh, [id])

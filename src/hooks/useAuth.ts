@@ -192,13 +192,13 @@ export function useAuthState(): AuthState {
           setMfaFactorId(factor?.id ?? null)
           setNeedsMfaChallenge(true)
           setNeedsMfaEnrollment(false)
-        })
+        }).catch(() => {})
       } else {
         setNeedsMfaChallenge(false)
         setMfaFactorId(null)
         setNeedsMfaEnrollment(role === 'admin' && data.currentLevel === 'aal1' && data.nextLevel === 'aal1')
       }
-    })
+    }).catch(() => {})
   }, [session, role])
 
   useEffect(refreshMfaStatus, [refreshMfaStatus])
@@ -212,11 +212,11 @@ export function useAuthState(): AuthState {
       setPendingGearRequestCount(0)
       return
     }
-    listSutaRequests().then((all) => setPendingSutaCount(all.filter((r) => r.status === 'pending').length))
-    listEditRequests().then((all) => setPendingEditRequestCount(all.filter((r) => r.status === 'pending').length))
-    listPayIssues().then((all) => setPendingPayIssueCount(all.filter((i) => i.status === 'open').length))
-    countPendingTaskVerifications().then(setPendingTaskVerificationCount)
-    listGearRequests().then((all) => setPendingGearRequestCount(all.filter((r) => r.status === 'open').length))
+    listSutaRequests().then((all) => setPendingSutaCount(all.filter((r) => r.status === 'pending').length)).catch(() => {})
+    listEditRequests().then((all) => setPendingEditRequestCount(all.filter((r) => r.status === 'pending').length)).catch(() => {})
+    listPayIssues().then((all) => setPendingPayIssueCount(all.filter((i) => i.status === 'open').length)).catch(() => {})
+    countPendingTaskVerifications().then(setPendingTaskVerificationCount).catch(() => {})
+    listGearRequests().then((all) => setPendingGearRequestCount(all.filter((r) => r.status === 'open').length)).catch(() => {})
   }, [role])
 
   // Drives the "Review SUTA", "Dashboard", and "Pay Issues" nav badges -- re-fetched whenever
