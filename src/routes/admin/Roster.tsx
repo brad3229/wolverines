@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
+import { SoldierDetail } from './SoldierDetail'
 import {
   DndContext,
   DragOverlay,
@@ -332,7 +333,6 @@ function DesktopSoldierRow({
 }
 
 export function Roster() {
-  const navigate = useNavigate()
   const [soldiers, setSoldiers] = useState<Soldier[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -341,6 +341,8 @@ export function Roster() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [activeSoldier, setActiveSoldier] = useState<Soldier | null>(null)
   const [overTarget, setOverTarget] = useState<DropTarget | undefined>(undefined)
+  const [panelId, setPanelId] = useState<string | null>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
 
   // Distance/delay thresholds below are what let a plain tap or click still fall
   // through to navigation and tap-to-call -- a drag only "activates" past them.
@@ -359,6 +361,17 @@ export function Roster() {
   }
 
   useEffect(refresh, [])
+
+  useEffect(() => {
+    if (panelId && panelRef.current) panelRef.current.scrollTop = 0
+  }, [panelId])
+
+  useEffect(() => {
+    if (!panelId) return
+    function onKey(e: KeyboardEvent) { if (e.key === 'Escape') setPanelId(null) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [panelId])
 
   function handleDragStart(event: DragStartEvent) {
     setActiveSoldier(soldiers.find((s) => s.id === event.active.id) ?? null)
@@ -579,7 +592,7 @@ export function Roster() {
                               key={s.id}
                               soldier={s}
                               isTarget={targeted}
-                              onOpen={() => navigate(`/admin/roster/${s.id}`)}
+                              onOpen={() => setPanelId(s.id)}
                             />
                           ))}
                         </tbody>
@@ -605,6 +618,28 @@ export function Roster() {
           </DragOverlay>
         </DndContext>
       )}
+
+      {/* Scrim — desktop only, behind the panel */}
+      {panelId && (
+        <div
+          className="fixed inset-0 z-40 hidden bg-black/50 md:block"
+          onClick={() => setPanelId(null)}
+        />
+      )}
+
+      {/* Slide-in detail panel — desktop only; mobile uses Link navigation */}
+      <div
+        ref={panelRef}
+        className={`fixed inset-y-0 right-0 z-50 hidden w-full max-w-2xl overflow-y-auto overscroll-none bg-surface shadow-2xl transition-transform duration-300 ease-out md:block ${
+          panelId ? 'translate-x-0' : 'translate-x-full'
+        }`}
+      >
+        {panelId && (
+          <div className="p-6 sm:p-8">
+            <SoldierDetail panelId={panelId} onClose={() => setPanelId(null)} />
+          </div>
+        )}
+      </div>
     </div>
   )
 }

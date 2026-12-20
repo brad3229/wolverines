@@ -75,8 +75,9 @@ async function loadReadinessSnapshot(soldierId: string): Promise<ReadinessSnapsh
   }
 }
 
-export function SoldierDetail() {
-  const { id } = useParams<{ id: string }>()
+export function SoldierDetail({ panelId, onClose }: { panelId?: string; onClose?: () => void } = {}) {
+  const { id: routeId } = useParams<{ id: string }>()
+  const id = panelId ?? routeId
   const navigate = useNavigate()
   const { session, refreshPendingCounts } = useAuth()
   const [soldier, setSoldier] = useState<Soldier | null>(null)
@@ -320,7 +321,19 @@ export function SoldierDetail() {
 
   return (
     <div>
-      <BackButton to="/admin/roster" label="Back to roster" />
+      {onClose ? (
+        <button
+          onClick={onClose}
+          className="mb-4 inline-flex items-center gap-1.5 rounded-md bg-neutral-bg px-3 py-2 text-sm font-semibold text-neutral-ink transition-colors hover:bg-line"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-4 w-4 flex-shrink-0">
+            <path d="M6 6l12 12M18 6l-12 12" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          Close
+        </button>
+      ) : (
+        <BackButton to="/admin/roster" label="Back to roster" />
+      )}
       <div className="mb-5 flex items-center gap-3">
         <SoldierAvatar soldier={soldier} className="h-12 w-12" textClassName="text-base" />
         <h1 className="font-display text-2xl font-semibold uppercase tracking-wide sm:text-[26px]">
