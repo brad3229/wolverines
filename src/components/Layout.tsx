@@ -81,8 +81,7 @@ export function Layout({
     handleMarkAllRead,
   } = useNotificationPanel()
 
-  // Overlay dropdown, not part of document flow -- closing on scroll keeps it from
-  // sitting stranded over content the user has since scrolled away from.
+  // Push drawer -- close if the user scrolls main content while it's open.
   useEffect(() => {
     if (!menuOpen) return
     const el = mainRef.current
@@ -122,67 +121,36 @@ export function Layout({
   const profileName = soldier ? `${soldier.rank} ${soldier.last_name}` : (session?.user.email ?? 'Signed in')
 
   return (
-    // Two height classes on one element don't reliably cascade in class-list
-    // order -- an inline style is the only way to guarantee 100dvh wins where
-    // supported, with the h-screen class as an automatic 100vh fallback where
-    // it isn't (an unsupported inline value is dropped, not just ignored, so
-    // it falls through to the class). Without this, mobile Safari's 100vh
-    // (which includes the area behind its address bar) can end up taller than
-    // what's actually visible, pushing the sticky bottom banner off-screen.
-    <div
-      className="flex h-screen flex-col overflow-hidden bg-surface text-ink md:flex-row"
-      style={{ height: '100dvh' }}
-    >
-      {/* ===== Mobile header (branding + actions) -- desktop uses the rail + topbar below ===== */}
-      <header className="sticky top-0 z-30 flex h-[60px] flex-shrink-0 items-center justify-between border-b border-line bg-surface-raised px-4 md:hidden">
-        <div className="min-w-0">
-          <img src={`${import.meta.env.BASE_URL}atlas-wordmark-dark.png`} alt="ATLAS" className="h-5 w-auto" />
-          <div className="truncate text-[11px] tracking-wide text-ink-muted">A CO 1-120 IN</div>
-        </div>
-
-        <div className="flex flex-shrink-0 items-center gap-2">
-          {!profileLink && <NotificationBell />}
-          <button
-            onClick={() => supabase.auth.signOut()}
-            className={`rounded-md bg-neutral-bg px-3 py-1.5 text-xs font-semibold tracking-wide text-neutral-ink transition-colors hover:bg-line ${
-              mobileNav === 'menu' ? 'hidden' : ''
-            }`}
-          >
-            SIGN OUT
-          </button>
-          {mobileNav === 'menu' && (
-            <button
-              onClick={() => setMenuOpen((v) => !v)}
-              aria-label="Toggle menu"
-              aria-expanded={menuOpen}
-              className="flex h-9 w-9 items-center justify-center rounded-md text-ink-dim hover:bg-line-soft"
-            >
-              {menuOpen ? (
-                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M6 6l12 12M18 6l-12 12" strokeLinecap="round" />
-                </svg>
-              ) : (
-                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M4 6h16M4 12h16M4 18h16" strokeLinecap="round" />
-                </svg>
-              )}
-            </button>
-          )}
-        </div>
-      </header>
-
-      {mobileNav === 'menu' && menuOpen && (
-        <>
-          <div className="fixed inset-x-0 top-[60px] bottom-0 z-10 bg-black/40 md:hidden" onClick={() => setMenuOpen(false)} />
-          <nav className="fixed inset-x-0 top-[60px] z-20 flex flex-col gap-1 border-b border-line bg-surface-raised p-2.5 shadow-lg md:hidden">
+    <>
+      {/* ===== Left push drawer — mobile, mobileNav='menu' only ===== */}
+      {mobileNav === 'menu' && (
+        <div
+          className={`fixed inset-y-0 left-0 z-50 flex w-[280px] flex-col bg-rail shadow-2xl transition-transform duration-300 ease-out md:hidden ${
+            menuOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
+        >
+          <div className="flex items-center gap-3 border-b border-rail-line p-4">
+            {soldier?.avatar_url ? (
+              <img src={soldier.avatar_url} alt="" className="h-10 w-10 flex-shrink-0 rounded-full object-cover" />
+            ) : (
+              <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-accent font-display text-sm font-bold text-accent-ink">
+                {profileInitials}
+              </div>
+            )}
+            <div className="min-w-0">
+              <div className="truncate font-display text-sm font-semibold uppercase tracking-wide text-ink">{profileName}</div>
+              <div className="truncate text-[11px] text-ink-muted">{session?.user.email ?? ''}</div>
+            </div>
+          </div>
+          <div className="flex-1 overflow-y-auto p-2.5">
             {mobileMenuItems.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
                 onClick={() => setMenuOpen(false)}
                 className={({ isActive }) =>
-                  `flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-[13px] font-semibold tracking-wide transition-colors ${
-                    isActive ? 'bg-accent-soft text-accent-soft-ink' : 'text-ink-dim hover:bg-line-soft'
+                  `mb-0.5 flex items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-[13px] font-semibold tracking-wide transition-colors ${
+                    isActive ? 'bg-accent-soft text-accent-soft-ink' : 'text-ink-muted hover:bg-rail-hover hover:text-ink-dim'
                   }`
                 }
               >
@@ -191,20 +159,73 @@ export function Layout({
                 <NavBadge count={item.badge} />
               </NavLink>
             ))}
-            {!hasSettingsPage && (
-              <>
-                <div className="my-1 border-t border-line" />
-                <button
-                  onClick={() => supabase.auth.signOut()}
-                  className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-[13px] font-semibold tracking-wide text-bad-ink hover:bg-line-soft"
-                >
-                  SIGN OUT
-                </button>
-              </>
-            )}
-          </nav>
-        </>
+          </div>
+          {!hasSettingsPage && (
+            <div className="border-t border-rail-line p-2.5">
+              <button
+                onClick={() => supabase.auth.signOut()}
+                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-[13px] font-semibold tracking-wide text-bad-ink hover:bg-rail-hover"
+              >
+                SIGN OUT
+              </button>
+            </div>
+          )}
+        </div>
       )}
+
+      {/* Tap-to-close — covers the visible app slice when the drawer is open */}
+      {menuOpen && mobileNav === 'menu' && (
+        <div
+          className="fixed inset-y-0 right-0 z-40 md:hidden"
+          style={{ left: '280px' }}
+          onClick={() => setMenuOpen(false)}
+        />
+      )}
+
+    {/* Two height classes on one element don't reliably cascade in class-list
+        order -- an inline style is the only way to guarantee 100dvh wins where
+        supported, with the h-screen class as an automatic 100vh fallback where
+        it isn't (an unsupported inline value is dropped, not just ignored, so
+        it falls through to the class). Without this, mobile Safari's 100vh
+        (which includes the area behind its address bar) can end up taller than
+        what's actually visible, pushing the sticky bottom banner off-screen. */}
+    <div
+      className="flex h-screen flex-col overflow-hidden bg-surface text-ink md:flex-row"
+      style={{
+        height: '100dvh',
+        transform: menuOpen && mobileNav === 'menu' ? 'translateX(280px)' : 'translateX(0)',
+        transition: 'transform 300ms ease-out',
+      }}
+    >
+      {/* ===== Mobile header (branding + actions) -- desktop uses the rail + topbar below ===== */}
+      <header className="sticky top-0 z-30 flex h-[60px] flex-shrink-0 items-center gap-3 border-b border-line bg-surface-raised px-4 md:hidden">
+        {mobileNav === 'menu' && (
+          <button
+            onClick={() => setMenuOpen((v) => !v)}
+            aria-label="Open menu"
+            className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-ink-dim hover:bg-line-soft"
+          >
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M4 6h16M4 12h16M4 18h16" strokeLinecap="round" />
+            </svg>
+          </button>
+        )}
+        <div className="min-w-0 flex-1">
+          <img src={`${import.meta.env.BASE_URL}atlas-wordmark-dark.png`} alt="ATLAS" className="h-5 w-auto" />
+          <div className="truncate text-[11px] tracking-wide text-ink-muted">A CO 1-120 IN</div>
+        </div>
+        <div className="flex flex-shrink-0 items-center gap-2">
+          {!profileLink && <NotificationBell />}
+          {mobileNav !== 'menu' && (
+            <button
+              onClick={() => supabase.auth.signOut()}
+              className="rounded-md bg-neutral-bg px-3 py-1.5 text-xs font-semibold tracking-wide text-neutral-ink transition-colors hover:bg-line"
+            >
+              SIGN OUT
+            </button>
+          )}
+        </div>
+      </header>
 
       {/* ===== Desktop command rail ===== */}
       <nav className="hidden w-[236px] flex-shrink-0 flex-col bg-rail md:flex">
@@ -284,7 +305,7 @@ export function Layout({
 
       {profileLink && (
         <div
-          className={`sticky bottom-0 z-20 flex-shrink-0 px-2.5 pt-1.5 md:hidden ${menuOpen ? 'hidden' : ''}`}
+          className="sticky bottom-0 z-20 flex-shrink-0 px-2.5 pt-1.5 md:hidden"
           style={{ paddingBottom: 'calc(0.625rem + env(safe-area-inset-bottom))' }}
         >
           <NavLink
@@ -382,5 +403,6 @@ export function Layout({
         </nav>
       )}
     </div>
+    </>
   )
 }
