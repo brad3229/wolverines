@@ -125,6 +125,13 @@ function InactivateDropZone() {
 // color; the drop-target highlight on hover stays the same accent green every
 // other drop zone in this file uses, so "you're about to drop here" doesn't
 // get mixed up with "this is 1st Platoon."
+const PLATOON_SHORT_LABEL: Record<string, string> = {
+  '1st Platoon': '1ST PLT',
+  '2nd Platoon': '2ND PLT',
+  '3rd Platoon': '3RD PLT',
+  'HQ Platoon': 'HQ PLT',
+}
+
 const PLATOON_COLOR: Record<Platoon, { border: string; text: string }> = {
   '1st Platoon': { border: 'border-platoon-1st-border', text: 'text-platoon-1st-ink' },
   '2nd Platoon': { border: 'border-platoon-2nd-border', text: 'text-platoon-2nd-ink' },
@@ -343,6 +350,7 @@ export function Roster() {
   const [overTarget, setOverTarget] = useState<DropTarget | undefined>(undefined)
   const [panelId, setPanelId] = useState<string | null>(null)
   const panelRef = useRef<HTMLDivElement>(null)
+  const [selectedPlatoon, setSelectedPlatoon] = useState<Platoon | null>('1st Platoon')
 
   // Distance/delay thresholds below are what let a plain tap or click still fall
   // through to navigation and tap-to-call -- a drag only "activates" past them.
@@ -449,6 +457,12 @@ export function Roster() {
     }))
     .filter((g) => g.squadGroups.length > 0)
 
+  const platoonCounts = new Map(
+    platoonGroups.map((g) => [g.platoon, g.squadGroups.flatMap((sg) => sg.soldiers).length]),
+  )
+  const hasUnassigned = platoonGroups.some((g) => g.platoon === null)
+  const visibleGroups = platoonGroups.filter((g) => g.platoon === selectedPlatoon)
+
   function isSquadTarget(squad: Soldier['squad']) {
     return !!overTarget && 'squad' in overTarget && overTarget.squad === squad
   }
@@ -478,6 +492,34 @@ export function Roster() {
         </div>
       )}
 
+      <div className="mb-1 flex overflow-x-auto border-b border-line">
+        {([...PLATOONS, ...(hasUnassigned ? [null] : [])] as Array<Platoon | null>).map((p) => {
+          const count = platoonCounts.get(p) ?? 0
+          const label = p ? PLATOON_SHORT_LABEL[p] : 'UNASSIGNED'
+          const active = selectedPlatoon === p
+          return (
+            <button
+              key={p ?? 'unassigned'}
+              onClick={() => setSelectedPlatoon(p)}
+              className={`flex flex-shrink-0 items-center gap-1.5 border-b-2 px-4 py-2.5 font-display text-[11px] font-semibold tracking-[0.08em] transition-colors ${
+                active
+                  ? 'border-accent text-accent'
+                  : 'border-transparent text-ink-muted hover:text-ink-dim'
+              }`}
+            >
+              {label}
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                  active ? 'bg-accent-soft text-accent-soft-ink' : 'bg-surface-raised text-ink-faint'
+                }`}
+              >
+                {count}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <input
           placeholder="Search by name or rank..."
@@ -502,6 +544,10 @@ export function Roster() {
         <LoadingScreen />
       ) : filtered.length === 0 ? (
         <p className="rounded-xl border border-line bg-panel p-6 text-center text-sm text-ink-muted">No Soldiers found.</p>
+      ) : visibleGroups.length === 0 ? (
+        <p className="rounded-xl border border-line bg-panel p-6 text-center text-sm text-ink-muted">
+          No soldiers in {selectedPlatoon ?? 'unassigned'}{search ? ' matching your search' : ''}.
+        </p>
       ) : (
         <DndContext
           sensors={sensors}
@@ -520,7 +566,7 @@ export function Roster() {
 
           {/* Card list — mobile, one section per platoon */}
           <div className="space-y-6 sm:hidden">
-            {platoonGroups.map((pGroup) => (
+            {visibleGroups.map((pGroup) => (
               <div key={pGroup.platoon ?? 'unassigned'}>
                 <h1 className="mb-3 font-display text-2xl font-bold tracking-wide text-ink">
                   {pGroup.platoon ?? 'Unassigned'}
@@ -554,7 +600,7 @@ export function Roster() {
 
           {/* Tables — sm and up, one table per platoon */}
           <div className="hidden space-y-8 sm:block">
-            {platoonGroups.map((pGroup) => (
+            {visibleGroups.map((pGroup) => (
               <div key={pGroup.platoon ?? 'unassigned'}>
                 <h2 className="mb-2 font-display text-2xl font-bold tracking-wide text-ink">
                   {pGroup.platoon ?? 'Unassigned'}
