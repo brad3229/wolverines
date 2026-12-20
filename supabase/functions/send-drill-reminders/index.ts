@@ -1,0 +1,107 @@
+import { createClient } from 'jsr:@supabase/supabase-js@2'
+import webpush from 'npm:web-push'
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders })
+  }
+
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+  const authHeader = req.headers.get('Authorization') ?? ''
+  if (authHeader !== `Bearer ${serviceKey}`) {
+    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+      status: 401,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    })
+  }
+
+  webpush.setVapidDetails(
+    Deno.env.get('VAPID_SUBJECT')!,
+    Deno.env.get('VAPID_PUBLIC_KEY')!,
+    Deno.env.get('VAPID_PRIVATE_KEY')!,
+  )
+
+  const supabase = createClient(Deno.env.get('SUPABASE_URL')!, serviceKey)
+
+  // Find drill events starting exactly 7 days from today
+  const target = new Date()
+  target.setDate(target.getDate() + 7)
+  const targetDate = target.toISOString().split('T')[0]
+
+  const { data: events, error: eventsError } = await supabase
+    .from('drill_events')
+    .select('*')
+    .eq('event_date', targetDate)
+
+  if (eventsError) {
+    return new Response(JSON.stringify({ error: eventsError.message }), {
+      status: 500,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    })
+  }
+
+  if (!events?.length) {
+    return new Response(
+      JSON.stringify({ sent: 0, reason: `No events on ${targetDate}` }),
+      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+    )
+  }
+
+  const { data: subscriptions } = await supabase
+    .from('push_subscriptions')
+    .select('endpoint, p256dh, auth')
+
+  if (!subscriptions?.length) {
+    return new Response(
+      JSON.stringify({ sent: 0, reason: 'No push subscriptions' }),
+      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+    )
+  }
+
+  let sent = 0
+  const stale: string[] = []
+
+  for (const event of events) {
+    const eventDate = new Date(event.event_date + 'T00:00:00')
+    const dateStr = eventDate.toLocaleDateString('en-US', {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+    })
+    const bodyParts = [dateStr, event.location, event.start_time ? `Report at ${event.start_time}` : null]
+    const payload = JSON.stringify({
+      title: `Drill in 7 days — ${event.title}`,
+      body: bodyParts.filter(Boolean).join(' · '),
+      url: '/wolverines/calendar',
+    })
+
+    for (const sub of subscriptions) {
+      try {
+        await webpush.sendNotification(
+          { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+          payload,
+        )
+        sent++
+      } catch (err: unknown) {
+        const status = (err as { statusCode?: number }).statusCode
+        if (status === 410 || status === 404) {
+          stale.push(sub.endpoint)
+        }
+      }
+    }
+  }
+
+  if (stale.length) {
+    await supabase.from('push_subscriptions').delete().in('endpoint', stale)
+  }
+
+  return new Response(
+    JSON.stringify({ sent, stale_removed: stale.length }),
+    { headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+  )
+})

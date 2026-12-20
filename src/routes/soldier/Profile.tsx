@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getOwnSoldierRecord } from '../../lib/soldiers'
 import { submitEditRequest, listOwnEditRequests, formatEditRequestValue } from '../../lib/editRequests'
 import { flagForDate, CAC_WARNING_DAYS } from '../../lib/expirations'
@@ -7,6 +7,7 @@ import { formatPhoneNumber, formatPhoneAsTyped } from '../../lib/phone'
 import { BLOOD_TYPES, UNIFORM_SIZE_FIELDS } from '../../components/SoldierForm'
 import { errorMessage } from '../../lib/errors'
 import { useAuth } from '../../hooks/useAuth'
+import { isPushSupported, getPushSubscription, subscribeToPush, unsubscribeFromPush } from '../../lib/pushNotifications'
 import { LoadingScreen } from '../../components/LoadingScreen'
 import { AvatarUploader } from '../../components/AvatarUploader'
 import type { EditRequest, Soldier } from '../../types/database'
@@ -99,6 +100,11 @@ export function Profile() {
   const [submitting, setSubmitting] = useState(false)
   const [notLinked, setNotLinked] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
+  type PushState = 'loading' | 'unsupported' | 'denied' | 'subscribed' | 'unsubscribed'
+  const [pushState, setPushState] = useState<PushState>('loading')
+  const [pushToggling, setPushToggling] = useState(false)
+  const [pushError, setPushError] = useState<string | null>(null)
+  const pushMounted = useRef(true)
 
   function refresh() {
     if (!session) return
@@ -115,6 +121,36 @@ export function Profile() {
   }
 
   useEffect(refresh, [session])
+
+  useEffect(() => {
+    pushMounted.current = true
+    if (!isPushSupported()) { setPushState('unsupported'); return }
+    if (Notification.permission === 'denied') { setPushState('denied'); return }
+    getPushSubscription().then((sub) => {
+      if (pushMounted.current) setPushState(sub ? 'subscribed' : 'unsubscribed')
+    })
+    return () => { pushMounted.current = false }
+  }, [])
+
+  async function togglePush() {
+    setPushError(null)
+    setPushToggling(true)
+    try {
+      if (pushState === 'subscribed') {
+        await unsubscribeFromPush()
+        setPushState('unsubscribed')
+      } else {
+        const permission = await Notification.requestPermission()
+        if (permission === 'denied') { setPushState('denied'); return }
+        await subscribeToPush()
+        setPushState('subscribed')
+      }
+    } catch (err) {
+      setPushError(err instanceof Error ? err.message : 'Something went wrong')
+    } finally {
+      setPushToggling(false)
+    }
+  }
 
   if (notLinked) {
     return (
@@ -635,6 +671,42 @@ export function Profile() {
         </div>
         </div>
       )}
+
+      <h2 className="mb-2.5 font-display text-sm font-semibold tracking-wide text-ink-dim">NOTIFICATIONS</h2>
+      <div className="mb-6 rounded-xl border border-line bg-panel p-3.5">
+        {pushState === 'unsupported' ? (
+          <p className="text-sm text-ink-muted">
+            Push notifications aren&rsquo;t supported in this browser. Install ATLAS to your home screen to enable them.
+          </p>
+        ) : pushState === 'denied' ? (
+          <p className="text-sm text-ink-muted">
+            Notifications are blocked. Enable them in your device settings for this site, then return here.
+          </p>
+        ) : (
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-sm font-medium">Drill reminders</div>
+              <div className="mt-0.5 text-[11px] text-ink-muted">Get notified 7 days before upcoming drills.</div>
+              {pushError && <div className="mt-1 text-[11px] text-bad-ink">{pushError}</div>}
+            </div>
+            <button
+              onClick={togglePush}
+              disabled={pushToggling || pushState === 'loading'}
+              role="switch"
+              aria-checked={pushState === 'subscribed'}
+              className={`relative h-7 w-12 flex-shrink-0 rounded-full transition-colors duration-200 disabled:opacity-50 ${
+                pushState === 'subscribed' ? 'bg-accent' : 'bg-line'
+              }`}
+            >
+              <span
+                className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform duration-200 ${
+                  pushState === 'subscribed' ? 'translate-x-5' : 'translate-x-0.5'
+                }`}
+              />
+            </button>
+          </div>
+        )}
+      </div>
 
       <h2 className="mb-2.5 font-display text-sm font-semibold tracking-wide text-ink-dim">MY PENDING REQUESTS</h2>
       {pending.length === 0 ? (
