@@ -76,6 +76,7 @@ export function useAuthState(): AuthState {
   const [pendingPayIssueCount, setPendingPayIssueCount] = useState(0)
   const [pendingTaskVerificationCount, setPendingTaskVerificationCount] = useState(0)
   const [pendingGearRequestCount, setPendingGearRequestCount] = useState(0)
+  const [mfaRefreshTrigger, setMfaRefreshTrigger] = useState(0)
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [notificationsError, setNotificationsError] = useState(false)
 
@@ -169,7 +170,11 @@ export function useAuthState(): AuthState {
   // matching server-side rule) -- it's already phishing-resistant and combines
   // device possession with a biometric/PIN in one ceremony, so it satisfies the
   // admin security bar without a separate TOTP step.
-  const refreshMfaStatus = useCallback(() => {
+  const refreshMfaStatus = useCallback(() => setMfaRefreshTrigger((n) => n + 1), [])
+
+  useEffect(() => {
+    let active = true
+
     if (!session) {
       setNeedsMfaChallenge(false)
       setMfaFactorId(null)
@@ -185,9 +190,10 @@ export function useAuthState(): AuthState {
     }
 
     supabase.auth.mfa.getAuthenticatorAssuranceLevel().then(({ data }) => {
-      if (!data) return
+      if (!active || !data) return
       if (data.currentLevel === 'aal1' && data.nextLevel === 'aal2') {
         supabase.auth.mfa.listFactors().then(({ data: factorData }) => {
+          if (!active) return
           const factor = factorData?.totp.find((f) => f.status === 'verified')
           setMfaFactorId(factor?.id ?? null)
           setNeedsMfaChallenge(true)
@@ -199,9 +205,9 @@ export function useAuthState(): AuthState {
         setNeedsMfaEnrollment(role === 'admin' && data.currentLevel === 'aal1' && data.nextLevel === 'aal1')
       }
     }).catch(() => {})
-  }, [session, role])
 
-  useEffect(refreshMfaStatus, [refreshMfaStatus])
+    return () => { active = false }
+  }, [session, role, mfaRefreshTrigger])
 
   const refreshPendingCounts = useCallback(() => {
     if (role !== 'admin') {

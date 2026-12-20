@@ -132,6 +132,13 @@ button:not(:disabled),
   cursor: pointer;
 }
 
+a,
+button,
+[role='button'] {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
 /* Native <option>/<optgroup> popups don't reliably inherit dark-mode text
    color from the page, leaving them washed out against their own default
    light background — so style them explicitly to match the app theme. */
