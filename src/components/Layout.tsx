@@ -274,7 +274,7 @@ export function Layout({
 
         <main
           ref={mainRef}
-          className={`min-w-0 flex-1 overflow-y-auto px-4 py-4 sm:px-7 sm:py-7 md:pb-7 ${
+          className={`min-w-0 flex-1 overflow-y-auto overscroll-none px-4 py-4 sm:px-7 sm:py-7 md:pb-7 ${
             mobileNav === 'tabs' || profileLink ? 'pb-24' : ''
           }`}
         >
