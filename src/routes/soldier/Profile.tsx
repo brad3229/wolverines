@@ -694,7 +694,7 @@ export function Profile() {
               disabled={pushToggling || pushState === 'loading'}
               role="switch"
               aria-checked={pushState === 'subscribed'}
-              className={`relative h-7 w-12 flex-shrink-0 rounded-full transition-colors duration-200 disabled:opacity-50 ${
+              className={`relative h-7 w-12 flex-shrink-0 overflow-hidden rounded-full transition-colors duration-200 disabled:opacity-50 ${
                 pushState === 'subscribed' ? 'bg-accent' : 'bg-line'
               }`}
             >
