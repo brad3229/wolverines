@@ -339,7 +339,7 @@ export function Layout({
               aria-expanded={notifSheetOpen}
               className="relative flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-ink-dim"
             >
-              <IconBell className="h-[17px] w-[17px]" />
+              <IconBell className="h-6 w-6" />
               {unreadCount > 0 && (
                 <span className="absolute -right-0.5 -top-0.5 flex h-[15px] min-w-[15px] items-center justify-center rounded-full border-2 border-surface-raised bg-warn-bg px-1 text-[9px] font-extrabold text-warn-ink">
                   {unreadCount}
