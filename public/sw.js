@@ -7,6 +7,7 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title ?? 'ATLAS', {
       body: data.body ?? '',
+      icon: '/wolverines/favicon.svg',
       badge: '/wolverines/favicon.svg',
       data: { url: data.url ?? '/wolverines/' },
       tag: 'drill-reminder',
