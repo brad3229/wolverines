@@ -111,11 +111,13 @@ export function Suta() {
 
   const today = todayLocalDateString()
   const requestedEventIds = new Set(requests.map((r) => r.drill_event_id))
-  const eligibleEvents = events.filter((e) => e.end_date >= today && !requestedEventIds.has(e.id))
-  const editEligibleEvents = events.filter((e) => e.end_date >= today && (!requestedEventIds.has(e.id) || e.id === editEventId))
+  const eligibleEvents = events.filter((e) => e.end_date >= today && !e.cancelled_at && !requestedEventIds.has(e.id))
+  const editEligibleEvents = events.filter(
+    (e) => e.end_date >= today && ((!e.cancelled_at && !requestedEventIds.has(e.id)) || e.id === editEventId),
+  )
   const eventLabel = (id: string) => {
     const e = events.find((e) => e.id === id)
-    return e ? `${e.title} — ${formatEventDateRange(e)}` : 'Unknown event'
+    return e ? `${e.title} — ${formatEventDateRange(e)}${e.cancelled_at ? ' (cancelled)' : ''}` : 'Unknown event'
   }
   const defaultSignatureName = `${soldier.first_name} ${soldier.middle_initial ? soldier.middle_initial + '. ' : ''}${soldier.last_name}`
 

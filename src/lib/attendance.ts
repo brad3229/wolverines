@@ -59,13 +59,13 @@ export function attendanceBadge(record: Attendance | null): { label: string; cla
 // Shared by the admin soldier-detail view and the Soldier's own Dashboard -- past drills
 // matched to this Soldier's attendance record, plus a rate counting only cadre-confirmed
 // present/late (excused drills don't count against them; self-reports that were never
-// confirmed don't count for them either).
+// confirmed don't count for them either). Cancelled drills are left out entirely.
 export async function getAttendanceHistory(
   soldierId: string,
 ): Promise<{ history: AttendanceHistoryEntry[]; rate: number | null }> {
   const [records, events] = await Promise.all([listAttendanceForSoldier(soldierId), listDrillEvents()])
   const today = todayLocalDateString()
-  const pastEvents = [...events.filter((e) => e.end_date < today)].sort((a, b) =>
+  const pastEvents = [...events.filter((e) => e.end_date < today && !e.cancelled_at)].sort((a, b) =>
     a.event_date < b.event_date ? 1 : -1,
   )
   const recordByEvent = new Map(records.map((r) => [r.drill_event_id, r]))

@@ -53,7 +53,7 @@ export function Suta() {
   }
   const eventLabel = (id: string) => {
     const e = events.find((e) => e.id === id)
-    return e ? `${e.title} — ${formatEventDateRange(e)}` : 'Unknown event'
+    return e ? `${e.title} — ${formatEventDateRange(e)}${e.cancelled_at ? ' (cancelled)' : ''}` : 'Unknown event'
   }
 
   async function handlePreview(request: SutaRequest) {

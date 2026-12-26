@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { listSoldiers } from '../../lib/soldiers'
-import { getDrillEvent, updateDrillEvent, EVENT_TYPE_LABEL, formatEventDateRange, googleMapsUrl } from '../../lib/drillEvents'
+import { getDrillEvent, updateDrillEvent, setDrillEventCancelled, EVENT_TYPE_LABEL, formatEventDateRange, googleMapsUrl } from '../../lib/drillEvents'
 import { listAttendanceForEvent, markAttendance, deleteAttendance, attendanceRowClass } from '../../lib/attendance'
 import { EventForm, eventFormValuesToPayload } from '../../components/EventForm'
+import { CancelEventDialog } from '../../components/CancelEventDialog'
+import { DeleteEventDialog } from '../../components/DeleteEventDialog'
 import { AttendanceSummary } from '../../components/AttendanceSummary'
 import { BackButton } from '../../components/BackButton'
 import { LoadingScreen } from '../../components/LoadingScreen'
@@ -24,9 +26,13 @@ const STATUS_OPTIONS: { value: AttendanceStatus; label: string; activeClass: str
 
 export function AttendancePage() {
   const { eventId } = useParams<{ eventId: string }>()
-  const { session } = useAuth()
+  const { session, refreshPendingCounts } = useAuth()
+  const navigate = useNavigate()
   const [event, setEvent] = useState<DrillEvent | null>(null)
   const [editing, setEditing] = useState(false)
+  const [confirmingCancel, setConfirmingCancel] = useState(false)
+  const [restoring, setRestoring] = useState(false)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [soldiers, setSoldiers] = useState<Soldier[]>([])
   const [records, setRecords] = useState<Record<string, Attendance>>({})
   const [reasonDrafts, setReasonDrafts] = useState<Record<string, string>>({})
@@ -158,6 +164,19 @@ export function AttendancePage() {
     }
   }
 
+  async function handleRestore() {
+    if (!eventId) return
+    setError(null)
+    setRestoring(true)
+    try {
+      setEvent(await setDrillEventCancelled(eventId, false))
+    } catch (err) {
+      setError(errorMessage(err, 'Failed to restore event'))
+    } finally {
+      setRestoring(false)
+    }
+  }
+
   if (!event) return error ? <p className="text-sm text-bad-ink">{error}</p> : <LoadingScreen />
 
   // Grouped platoon -> squad, each platoon its own section. Unassigned
@@ -180,10 +199,33 @@ export function AttendancePage() {
           <span className="rounded-md bg-neutral-bg px-2 py-0.5 text-[10px] font-bold tracking-wide text-neutral-ink">
             {EVENT_TYPE_LABEL[event.event_type]}
           </span>
+          {event.cancelled_at && (
+            <span className="rounded-md bg-bad-bg px-2 py-0.5 text-[10px] font-bold tracking-wide text-bad-ink">
+              CANCELLED
+            </span>
+          )}
         </p>
-        <button onClick={() => setEditing((v) => !v)} className="text-sm font-semibold text-accent-soft-ink">
-          {editing ? 'Cancel' : 'Edit event'}
-        </button>
+        <div className="flex items-center gap-5">
+          <button onClick={() => setEditing((v) => !v)} className="py-1 text-sm font-semibold text-accent-soft-ink">
+            {editing ? 'Close' : 'Edit event'}
+          </button>
+          {event.cancelled_at ? (
+            <button
+              onClick={handleRestore}
+              disabled={restoring}
+              className="py-1 text-sm font-semibold text-accent-soft-ink disabled:opacity-50"
+            >
+              {restoring ? 'Restoring...' : 'Restore event'}
+            </button>
+          ) : (
+            <button onClick={() => setConfirmingCancel(true)} className="py-1 text-sm font-semibold text-warn-ink">
+              Cancel event
+            </button>
+          )}
+          <button onClick={() => setConfirmingDelete(true)} className="py-1 text-sm font-semibold text-bad-ink">
+            Delete event
+          </button>
+        </div>
       </div>
 
       <div className="mb-6 rounded-xl border border-line bg-panel p-4 sm:p-6">
@@ -326,6 +368,28 @@ export function AttendancePage() {
         ))}
         {soldiers.length === 0 && <p className="text-sm text-ink-muted">No active Soldiers on the roster.</p>}
       </div>
+
+      {confirmingCancel && (
+        <CancelEventDialog
+          event={event}
+          onDismiss={() => setConfirmingCancel(false)}
+          onCancelled={(updated) => {
+            setEvent(updated)
+            setConfirmingCancel(false)
+          }}
+        />
+      )}
+
+      {confirmingDelete && (
+        <DeleteEventDialog
+          event={event}
+          onCancel={() => setConfirmingDelete(false)}
+          onDeleted={() => {
+            refreshPendingCounts()
+            navigate('/admin/calendar', { replace: true })
+          }}
+        />
+      )}
 
       {noteModal && (
         <div

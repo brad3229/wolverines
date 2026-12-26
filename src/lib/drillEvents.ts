@@ -45,9 +45,22 @@ export async function updateDrillEvent(id: string, updates: Partial<DrillEvent>)
   return data as DrillEvent
 }
 
+// Keeps the event and its records, unlike deleting it.
+export async function setDrillEventCancelled(id: string, cancelled: boolean) {
+  return updateDrillEvent(id, { cancelled_at: cancelled ? new Date().toISOString() : null })
+}
+
+// Also deletes the event's attendance and SUTA requests (database cascade).
+export async function deleteDrillEvent(id: string) {
+  const { data, error } = await supabase.from('drill_events').delete().eq('id', id).select('id')
+  if (error) throw error
+  // Row-level security makes a disallowed delete match nothing instead of failing.
+  if (data.length === 0) throw new Error('Event was not deleted. It may already be gone, or you may not have permission.')
+}
+
 export function isEventOpenForCheckIn(event: DrillEvent) {
   const today = todayLocalDateString()
-  return event.event_date <= today && today <= event.end_date
+  return !event.cancelled_at && event.event_date <= today && today <= event.end_date
 }
 
 // location is free text (an armory name, an address, whatever the admin typed),

@@ -101,11 +101,16 @@ function EventGroup({
               </div>
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-                  {event.title}
+                  <span className={event.cancelled_at ? 'text-ink-muted line-through' : ''}>{event.title}</span>
                   <span className="rounded-md bg-neutral-bg px-2 py-0.5 text-[10px] font-bold tracking-wide text-neutral-ink">
                     {EVENT_TYPE_LABEL[event.event_type]}
                   </span>
-                  {highlightToday && (
+                  {event.cancelled_at && (
+                    <span className="rounded-md bg-bad-bg px-2 py-0.5 text-[10px] font-bold tracking-wide text-bad-ink">
+                      CANCELLED
+                    </span>
+                  )}
+                  {highlightToday && !event.cancelled_at && (
                     <span className="rounded-md bg-accent-soft px-2 py-0.5 text-[10px] font-bold tracking-wide text-accent-soft-ink">
                       TODAY
                     </span>

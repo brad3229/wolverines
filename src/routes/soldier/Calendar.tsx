@@ -62,7 +62,7 @@ export function SoldierCalendar() {
                 <div className="font-display text-lg font-semibold">{dayLabel}</div>
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">{event.title}</p>
+                <p className={`text-sm font-semibold ${event.cancelled_at ? 'text-ink-muted line-through' : ''}`}>{event.title}</p>
                 <p className="text-xs text-ink-muted">
                   {formatEventDateRange(event)}
                   {event.start_time ? ` · ${event.start_time}` : ''}
@@ -83,7 +83,11 @@ export function SoldierCalendar() {
                   )}
                 </p>
               </div>
-              {record ? (
+              {event.cancelled_at ? (
+                <span className="flex-shrink-0 rounded-md bg-bad-bg px-2.5 py-1.5 text-[11px] font-bold tracking-wide text-bad-ink">
+                  CANCELLED
+                </span>
+              ) : record ? (
                 <span
                   className={`flex-shrink-0 rounded-md px-2.5 py-1.5 text-[11px] font-bold tracking-wide ${attendanceBadge(record).className}`}
                 >

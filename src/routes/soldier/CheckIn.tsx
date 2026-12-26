@@ -95,6 +95,11 @@ export function CheckIn() {
         <span className="rounded-md bg-neutral-bg px-2 py-0.5 text-[10px] font-bold tracking-wide text-neutral-ink">
           {EVENT_TYPE_LABEL[event.event_type]}
         </span>
+        {event.cancelled_at && (
+          <span className="rounded-md bg-bad-bg px-2 py-0.5 text-[10px] font-bold tracking-wide text-bad-ink">
+            CANCELLED
+          </span>
+        )}
       </p>
 
       <div className="mb-5 rounded-xl border border-line bg-panel p-4 sm:p-5">
@@ -168,7 +173,9 @@ export function CheckIn() {
         </>
       ) : !record ? (
         <div className="rounded-xl border border-line bg-panel p-5 text-center text-sm text-ink-muted">
-          {isFuture
+          {event.cancelled_at
+            ? 'This event was cancelled, so there is no check-in.'
+            : isFuture
             ? `Check-in opens ${formatDate(event.event_date)}.`
             : "This drill has passed. Contact your cadre if your attendance wasn't recorded."}
         </div>

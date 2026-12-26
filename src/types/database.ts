@@ -110,6 +110,7 @@ export interface DrillEvent {
   end_time: string | null
   location: string | null
   notes: string | null
+  cancelled_at: string | null
   created_by: string | null
   created_at: string
 }

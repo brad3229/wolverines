@@ -48,8 +48,8 @@ export function AttendanceHome() {
         setSoldiers(soldierData.filter((s) => s.status === 'active'))
         const today = todayLocalDateString()
         const defaultEvent =
-          eventData.find((e) => e.event_date <= today && today <= e.end_date) ??
-          eventData.find((e) => e.event_date > today) ??
+          eventData.find((e) => !e.cancelled_at && e.event_date <= today && today <= e.end_date) ??
+          eventData.find((e) => !e.cancelled_at && e.event_date > today) ??
           eventData[0]
         setEventId(defaultEvent?.id ?? '')
       })
@@ -189,7 +189,7 @@ export function AttendanceHome() {
           >
             {events.map((event) => (
               <option key={event.id} value={event.id}>
-                {event.title} — {formatEventDateRange(event)}
+                {event.title} — {formatEventDateRange(event)}{event.cancelled_at ? ' (cancelled)' : ''}
               </option>
             ))}
           </select>

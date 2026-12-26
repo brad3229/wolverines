@@ -46,7 +46,8 @@ export function Dashboard() {
           listOwnSutaRequests(s.id),
           getAttendanceHistory(s.id),
         ])
-          .then(([eventData, editRequests, sutaRequests, attendance]) => {
+          .then(([allEvents, editRequests, sutaRequests, attendance]) => {
+            const eventData = allEvents.filter((e) => !e.cancelled_at)
             setEvents(eventData)
             setPendingTotal(
               editRequests.filter((r) => r.status === 'pending').length +

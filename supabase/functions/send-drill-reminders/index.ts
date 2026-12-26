@@ -39,6 +39,7 @@ Deno.serve(async (req) => {
     .from('drill_events')
     .select('*')
     .eq('event_date', targetDate)
+    .is('cancelled_at', null)
 
   if (eventsError) {
     return new Response(JSON.stringify({ error: eventsError.message }), {

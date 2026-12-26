@@ -41,7 +41,8 @@ export function Dashboard() {
     setLoading(true)
     setLoadError(null)
     Promise.all([listSoldiers(), listDrillEvents(), listEditRequests(), listAftTests()])
-      .then(([soldierData, eventData, requestData, aftTests]) => {
+      .then(([soldierData, allEvents, requestData, aftTests]) => {
+        const eventData = allEvents.filter((e) => !e.cancelled_at)
         setSoldiers(soldierData)
         setEvents(eventData)
         setEditRequests(requestData.filter((r) => r.status === 'pending'))
