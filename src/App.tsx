@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useState } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import { AuthContext, useAuthState } from './hooks/useAuth'
+import { AuthContext, useAuth, useAuthState } from './hooks/useAuth'
 import { RequireRole } from './components/RequireRole'
 import { Layout } from './components/Layout'
 import type { NavItem } from './components/SideNav'
@@ -144,6 +144,13 @@ const SOLDIER_NAV: NavItem[] = [
   { to: '/soldier/weapons-qual', label: 'Weapons Qual', shortLabel: 'Wpns Qual', icon: <IconTarget /> },
   { to: '/soldier/settings', label: 'Settings', icon: <IconSettings /> },
 ]
+
+// Drill reminders go to every subscribed device with one shared link, so this
+// sends each person to their own role's calendar.
+function CalendarRedirect() {
+  const { role } = useAuth()
+  return <Navigate to={role === 'admin' ? '/admin/calendar' : '/soldier/calendar'} replace />
+}
 
 function App() {
   const auth = useAuthState()
@@ -508,6 +515,15 @@ function App() {
                 <Layout navItems={SOLDIER_NAV} mobileNav="menu">
                   <Settings />
                 </Layout>
+              </RequireRole>
+            }
+          />
+
+          <Route
+            path="/calendar"
+            element={
+              <RequireRole allow={['admin', 'soldier']}>
+                <CalendarRedirect />
               </RequireRole>
             }
           />

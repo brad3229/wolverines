@@ -21,7 +21,10 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => {
       for (const win of wins) {
-        if (win.url.includes('/wolverines/') && 'focus' in win) return win.focus()
+        if (win.url.includes('/wolverines/') && 'focus' in win) {
+          // navigate() rejects for windows this worker doesn't control yet.
+          return win.focus().then((w) => w.navigate(target)).catch(() => clients.openWindow(target))
+        }
       }
       return clients.openWindow(target)
     })
