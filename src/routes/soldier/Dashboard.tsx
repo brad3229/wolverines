@@ -10,6 +10,7 @@ import { flagForDate, daysUntil, ETS_WARNING_DAYS, CAC_WARNING_DAYS } from '../.
 import { formatDate, todayLocalDateString } from '../../lib/dates'
 import { errorMessage } from '../../lib/errors'
 import { useAuth } from '../../hooks/useAuth'
+import { DrillReminderPrompt } from '../../components/DrillReminders'
 import { LoadingScreen } from '../../components/LoadingScreen'
 import type { Attendance, DrillEvent, Soldier } from '../../types/database'
 
@@ -104,6 +105,8 @@ export function Dashboard() {
   return (
     <div className="mx-auto max-w-[760px]">
       {loadError && <p className="mb-4 text-sm text-bad-ink">{loadError}</p>}
+
+      <DrillReminderPrompt />
 
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
         <StatTile

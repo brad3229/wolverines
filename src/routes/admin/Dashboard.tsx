@@ -15,6 +15,7 @@ import { errorMessage } from '../../lib/errors'
 import { notify } from '../../lib/notifications'
 import { todayLocalDateString, formatMonthLabel } from '../../lib/dates'
 import { useAuth } from '../../hooks/useAuth'
+import { DrillReminderPrompt } from '../../components/DrillReminders'
 import { LoadingScreen } from '../../components/LoadingScreen'
 import { IconRoster, IconCalendar, IconInbox, IconAttendance, IconAlertTriangle, IconEvaluation } from '../../components/icons'
 import type { DrillEvent, EditRequest, ReadinessSnapshot, Soldier } from '../../types/database'
@@ -134,6 +135,8 @@ export function Dashboard() {
   return (
     <div className="mx-auto max-w-[1280px]">
       {loadError && <p className="mb-4 text-sm text-bad-ink">{loadError}</p>}
+
+      <DrillReminderPrompt />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
         {/* Primary column */}

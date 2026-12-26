@@ -1,6 +1,28 @@
 import { supabase } from './supabaseClient'
 
-const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY as string
+const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined
+
+// Remembers on this device whether reminders were turned on or off here, so a
+// sign-up that expired can be told apart from one that was switched off.
+const PREFERENCE_KEY = 'atlas.drillReminders'
+
+export type PushStatus = 'unsupported' | 'denied' | 'subscribed' | 'unsubscribed'
+
+function readPreference(): string | null {
+  try {
+    return localStorage.getItem(PREFERENCE_KEY)
+  } catch {
+    return null
+  }
+}
+
+function writePreference(value: 'on' | 'off') {
+  try {
+    localStorage.setItem(PREFERENCE_KEY, value)
+  } catch {
+    // Storage blocked -- reminders still work, they just can't self-renew.
+  }
+}
 
 function urlBase64ToUint8Array(base64: string): Uint8Array {
   const padding = '='.repeat((4 - (base64.length % 4)) % 4)
@@ -13,13 +35,12 @@ export function isPushSupported(): boolean {
   return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
 }
 
-export async function getPushSubscription(): Promise<PushSubscription | null> {
-  if (!isPushSupported()) return null
-  const reg = await navigator.serviceWorker.ready
-  return reg.pushManager.getSubscription()
+export function remindersTurnedOff(): boolean {
+  return readPreference() === 'off'
 }
 
 export async function subscribeToPush(): Promise<void> {
+  if (!VAPID_PUBLIC_KEY) throw new Error('Push notifications are not configured in this environment')
   const reg = await navigator.serviceWorker.ready
   const sub = await reg.pushManager.subscribe({
     userVisibleOnly: true,
@@ -35,13 +56,57 @@ export async function subscribeToPush(): Promise<void> {
     await sub.unsubscribe()
     throw error
   }
+  writePreference('on')
 }
 
 export async function unsubscribeFromPush(): Promise<void> {
+  writePreference('off')
   const reg = await navigator.serviceWorker.ready
   const sub = await reg.pushManager.getSubscription()
   if (!sub) return
   const { endpoint } = sub
   await sub.unsubscribe()
   await supabase.from('push_subscriptions').delete().eq('endpoint', endpoint)
+}
+
+async function renew(): Promise<void> {
+  if (!VAPID_PUBLIC_KEY || !isPushSupported() || Notification.permission !== 'granted') return
+  const reg = await navigator.serviceWorker.ready
+  const sub = await reg.pushManager.getSubscription()
+
+  if (sub) {
+    const { data, error } = await supabase.from('push_subscriptions').select('endpoint').eq('endpoint', sub.endpoint)
+    // Can't tell (e.g. offline) -- leave a possibly good sign-up alone.
+    if (error) return
+    if (data.length > 0) {
+      writePreference('on')
+      return
+    }
+    // send-drill-reminders deletes sign-ups the push service reports as dead,
+    // while the browser can go on listing them. Saving the same one again
+    // would just get it deleted again, so drop it and get a fresh one.
+    await sub.unsubscribe()
+  } else if (readPreference() !== 'on') {
+    return
+  }
+
+  await subscribeToPush()
+}
+
+let renewal: Promise<void> | null = null
+
+// Checks this device's sign-up once per page load and replaces it if it has
+// expired. Call only while signed in. Failures are swallowed: the reminder
+// switch and dashboard prompt then show it as off, and the next load retries.
+export function renewPushSubscription(): Promise<void> {
+  renewal ??= renew().catch(() => {})
+  return renewal
+}
+
+export async function getPushStatus(): Promise<PushStatus> {
+  if (!isPushSupported()) return 'unsupported'
+  if (Notification.permission === 'denied') return 'denied'
+  await renewPushSubscription()
+  const reg = await navigator.serviceWorker.ready
+  return (await reg.pushManager.getSubscription()) ? 'subscribed' : 'unsubscribed'
 }

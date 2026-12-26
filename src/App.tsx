@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthContext, useAuth, useAuthState } from './hooks/useAuth'
 import { RequireRole } from './components/RequireRole'
@@ -10,6 +10,7 @@ import { SetPassword } from './components/SetPassword'
 import { LoadingScreen } from './components/LoadingScreen'
 import { SignInReveal } from './components/SignInReveal'
 import { initialAuthFlowType } from './lib/authFlow'
+import { renewPushSubscription } from './lib/pushNotifications'
 import {
   IconDashboard,
   IconRoster,
@@ -159,6 +160,12 @@ function App() {
   const [revealing, setRevealing] = useState(false)
   const startReveal = useCallback(() => setRevealing(true), [])
   const endReveal = useCallback(() => setRevealing(false), [])
+
+  const signedIn = auth.role !== null
+  useEffect(() => {
+    if (signedIn) renewPushSubscription()
+  }, [signedIn])
+
   const adminNav = buildAdminNav(
     auth.pendingSutaCount,
     auth.pendingEditRequestCount,
