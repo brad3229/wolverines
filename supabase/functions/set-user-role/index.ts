@@ -14,7 +14,7 @@ Deno.serve(async (req) => {
     const authHeader = req.headers.get('Authorization') ?? ''
     const callerClient = createClient(
       Deno.env.get('SUPABASE_URL')!,
-      Deno.env.get('SUPABASE_ANON_KEY')!,
+      JSON.parse(Deno.env.get('SUPABASE_PUBLISHABLE_KEYS')!).default,
       { global: { headers: { Authorization: authHeader } } },
     )
 
@@ -28,13 +28,11 @@ Deno.serve(async (req) => {
       })
     }
 
-    const { data: callerProfile } = await callerClient
-      .from('profiles')
-      .select('role')
-      .eq('id', caller.id)
-      .single()
-    if (callerProfile?.role !== 'admin') {
-      return new Response(JSON.stringify({ error: 'Admin only' }), {
+    // is_admin() also requires 2FA or a passkey, so a stolen password alone
+    // can't reach the service-level access below.
+    const { data: isAdmin } = await callerClient.rpc('is_admin')
+    if (isAdmin !== true) {
+      return new Response(JSON.stringify({ error: 'Admin only. Sign in with 2FA or a passkey.' }), {
         status: 403,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
@@ -59,7 +57,7 @@ Deno.serve(async (req) => {
 
     const adminClient = createClient(
       Deno.env.get('SUPABASE_URL')!,
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+      JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS')!).default,
     )
 
     const { error: updateError } = await adminClient.from('profiles').update({ role }).eq('id', profileId)
