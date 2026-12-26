@@ -4,45 +4,9 @@ import { NavLink, useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient'
 import { useAuth } from '../hooks/useAuth'
 import { NotificationBell, NotificationListPanel, useNotificationPanel } from './NotificationBell'
+import { NavAvatar, NavList, SideNav } from './SideNav'
+import type { NavItem, NavProfile } from './SideNav'
 import { IconBell } from './icons'
-
-export interface NavItem {
-  to: string
-  label: string
-  shortLabel?: string
-  icon: ReactNode
-  badge?: number
-  // Consecutive items sharing a group render under a shared section label in
-  // the desktop rail. Items without one render flat (used for the Soldier
-  // nav, which is short enough not to need sections).
-  group?: string
-}
-
-function NavBadge({ count }: { count?: number }) {
-  if (!count) return null
-  return (
-    <span className="ml-auto flex h-5 min-w-5 flex-shrink-0 items-center justify-center rounded-full bg-warn-bg px-1 text-[10px] font-bold text-warn-ink">
-      {count}
-    </span>
-  )
-}
-
-// Groups consecutive nav items that share a `group` value into sections,
-// preserving order. Items with no group (or a run of one) render under a
-// null-named section, which the rail renders without a label.
-function groupNavItems(items: NavItem[]): { name: string | null; items: NavItem[] }[] {
-  const groups: { name: string | null; items: NavItem[] }[] = []
-  for (const item of items) {
-    const name = item.group ?? null
-    const last = groups[groups.length - 1]
-    if (last && last.name === name) {
-      last.items.push(item)
-    } else {
-      groups.push({ name, items: [item] })
-    }
-  }
-  return groups
-}
 
 interface LayoutProps {
   navItems: NavItem[]
@@ -105,7 +69,6 @@ export function Layout({
     year: 'numeric',
   })
 
-  const navGroups = groupNavItems(navItems)
   // The mobile dropdown drops whatever profileLink points at -- the floating
   // profile banner is that entry now, so listing it again would be redundant.
   // Desktop's rail nav (no banner) keeps the full, unfiltered navItems.
@@ -119,6 +82,12 @@ export function Layout({
     ? `${soldier.first_name.charAt(0)}${soldier.last_name.charAt(0)}`.toUpperCase()
     : (session?.user.email?.[0] ?? '?').toUpperCase()
   const profileName = soldier ? `${soldier.rank} ${soldier.last_name}` : (session?.user.email ?? 'Signed in')
+  const navProfile: NavProfile = {
+    name: profileName,
+    email: session?.user.email ?? '',
+    initials: profileInitials,
+    avatarUrl: soldier?.avatar_url,
+  }
 
   return (
     <>
@@ -130,36 +99,15 @@ export function Layout({
           }`}
         >
           <div className="flex items-center gap-3 border-b border-rail-line p-4">
-            {soldier?.avatar_url ? (
-              <img src={soldier.avatar_url} alt="" className="h-10 w-10 flex-shrink-0 rounded-full object-cover" />
-            ) : (
-              <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-accent font-display text-sm font-bold text-accent-ink">
-                {profileInitials}
-              </div>
-            )}
+            <NavAvatar profile={navProfile} className="h-10 w-10 text-sm" />
             <div className="min-w-0">
-              <div className="truncate font-display text-sm font-semibold uppercase tracking-wide text-ink">{profileName}</div>
-              <div className="truncate text-[11px] text-ink-muted">{session?.user.email ?? ''}</div>
+              <div className="truncate text-sm font-semibold text-ink">{profileName}</div>
+              {navProfile.email !== profileName && (
+                <div className="truncate text-[11px] text-ink-muted">{navProfile.email}</div>
+              )}
             </div>
           </div>
-          <div className="flex-1 overflow-y-auto p-2.5">
-            {mobileMenuItems.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                onClick={() => setMenuOpen(false)}
-                className={({ isActive }) =>
-                  `mb-0.5 flex items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-[13px] font-semibold tracking-wide transition-colors ${
-                    isActive ? 'bg-accent-soft text-accent-soft-ink' : 'text-ink-muted hover:bg-rail-hover hover:text-ink-dim'
-                  }`
-                }
-              >
-                {item.icon}
-                {item.label}
-                <NavBadge count={item.badge} />
-              </NavLink>
-            ))}
-          </div>
+          <NavList items={mobileMenuItems} onNavigate={() => setMenuOpen(false)} />
           {!hasSettingsPage && (
             <div className="border-t border-rail-line p-2.5">
               <button
@@ -228,54 +176,9 @@ export function Layout({
       </header>
 
       {/* ===== Desktop command rail ===== */}
-      <nav className="hidden w-[236px] flex-shrink-0 flex-col bg-rail md:flex">
-        <div className="border-b border-rail-line px-4 py-4">
-          <img src={`${import.meta.env.BASE_URL}atlas-wordmark-dark.png`} alt="ATLAS" data-page-logo className="h-5 w-auto" />
-          <div className="truncate text-[10px] tracking-wide text-ink-muted">A CO 1-120 IN</div>
-        </div>
+      <SideNav items={navItems} profile={navProfile} />
 
-        <div className="flex-1 overflow-y-auto p-2.5">
-          {navGroups.map((group, gi) => (
-            <div key={gi} className="mt-[18px] first:mt-0">
-              {group.name && (
-                <div className="mb-1.5 px-2.5 font-display text-[11.5px] font-semibold tracking-[0.1em] text-ink-faint">
-                  {group.name}
-                </div>
-              )}
-              {group.items.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  className={({ isActive }) =>
-                    `mb-0.5 flex items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-[13px] font-semibold tracking-wide transition-colors ${
-                      isActive ? 'bg-accent-soft text-accent-soft-ink' : 'text-ink-muted hover:bg-rail-hover hover:text-ink-dim'
-                    }`
-                  }
-                >
-                  {item.icon}
-                  {item.label}
-                  <NavBadge count={item.badge} />
-                </NavLink>
-              ))}
-            </div>
-          ))}
-        </div>
-
-        <div className="flex items-center gap-2.5 border-t border-rail-line p-3">
-          {soldier?.avatar_url ? (
-            <img src={soldier.avatar_url} alt="" className="h-8 w-8 flex-shrink-0 rounded-full object-cover" />
-          ) : (
-            <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-accent font-display text-xs font-bold text-accent-ink">
-              {profileInitials}
-            </div>
-          )}
-          <div className="min-w-0 flex-1 truncate text-[11.5px] font-semibold text-ink-dim">
-            {session?.user.email ?? 'Signed in'}
-          </div>
-        </div>
-      </nav>
-
-      <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {/* ===== Desktop topbar ===== */}
         <div className="hidden h-14 flex-shrink-0 items-center gap-3.5 border-b border-line bg-surface-raised px-7 md:flex">
           {activeItem && (

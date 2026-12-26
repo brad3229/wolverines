@@ -15,6 +15,9 @@ const TARGET_TIMEOUT_MS = 5000
 // bottom-right corner and nothing is left.
 const diagonalClip = (p: string) => `polygon(${p} 0%, 300% 0%, 300% 300%, 0% 300%, 0% ${p})`
 
+// Uncropped logo, with the same five points as SideNav's crop so it can animate to it.
+const UNCROPPED = 'polygon(0% 0%, 100% 0%, 100% 20%, 100% 100%, 0% 100%)'
+
 export function SplashLogo({ className = '' }: { className?: string }) {
   return (
     <img
@@ -26,11 +29,12 @@ export function SplashLogo({ className = '' }: { className?: string }) {
 }
 
 // Layout renders separate mobile and desktop logos and hides one with CSS;
-// the hidden one measures zero wide.
-function findPageLogo(): DOMRect | null {
+// the hidden one measures zero wide. The collapsed side nav crops its logo with
+// a clip-path, which the gliding logo has to end up matching.
+function findPageLogo(): { rect: DOMRect; clipPath: string } | null {
   for (const el of document.querySelectorAll('[data-page-logo]')) {
     const rect = el.getBoundingClientRect()
-    if (rect.width > 0) return rect
+    if (rect.width > 0) return { rect, clipPath: getComputedStyle(el).clipPath }
   }
   return null
 }
@@ -65,14 +69,18 @@ export function SignInReveal({ onDone }: { onDone: () => void }) {
     }
 
     function waitForPage() {
-      const to = findPageLogo()
-      if (to) {
+      const target = findPageLogo()
+      if (target) {
+        const { rect: to, clipPath } = target
         const from = logo!.getBoundingClientRect()
         play(
           logo!,
           [
-            { transform: 'none' },
-            { transform: `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${to.width / from.width})` },
+            { transform: 'none', clipPath: clipPath === 'none' ? 'none' : UNCROPPED },
+            {
+              transform: `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${to.width / from.width})`,
+              clipPath,
+            },
           ],
           { duration: MOVE_MS, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' },
         )
