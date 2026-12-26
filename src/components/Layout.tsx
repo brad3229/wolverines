@@ -211,7 +211,7 @@ export function Layout({
           </button>
         )}
         <div className="min-w-0 flex-1">
-          <img src={`${import.meta.env.BASE_URL}atlas-wordmark-dark.png`} alt="ATLAS" className="h-5 w-auto" />
+          <img src={`${import.meta.env.BASE_URL}atlas-wordmark-dark.png`} alt="ATLAS" data-page-logo className="h-5 w-auto" />
           <div className="truncate text-[11px] tracking-wide text-ink-muted">A CO 1-120 IN</div>
         </div>
         <div className="flex flex-shrink-0 items-center gap-2">
@@ -230,7 +230,7 @@ export function Layout({
       {/* ===== Desktop command rail ===== */}
       <nav className="hidden w-[236px] flex-shrink-0 flex-col bg-rail md:flex">
         <div className="border-b border-rail-line px-4 py-4">
-          <img src={`${import.meta.env.BASE_URL}atlas-wordmark-dark.png`} alt="ATLAS" className="h-5 w-auto" />
+          <img src={`${import.meta.env.BASE_URL}atlas-wordmark-dark.png`} alt="ATLAS" data-page-logo className="h-5 w-auto" />
           <div className="truncate text-[10px] tracking-wide text-ink-muted">A CO 1-120 IN</div>
         </div>
 

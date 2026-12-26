@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient'
 import { useAuth } from '../hooks/useAuth'
@@ -6,10 +6,11 @@ import { signInWithPasskey, browserSupportsPasskeys } from '../lib/passkey'
 import { errorMessage } from '../lib/errors'
 import { initialAuthError } from '../lib/authFlow'
 import { IconPasskey } from '../components/icons'
+import { SplashLogo } from '../components/SignInReveal'
 
-// Minimum time the pre-login splash holds before handing off to the sign-in
-// form, so the logo animation always gets to play out even when the auth
-// check itself resolves near-instantly (e.g. a cached session).
+// Minimum time the splash holds -- before handing off to the sign-in form, and
+// again after signing in -- so the logo animation always gets to play out even
+// when the auth check itself resolves near-instantly (e.g. a cached session).
 const SPLASH_MIN_MS = 1500
 
 // Covers expired/already-used invite and password-reset links alike -- Supabase's
@@ -17,7 +18,7 @@ const SPLASH_MIN_MS = 1500
 const AUTH_LINK_ERROR_MESSAGE =
   'That link is invalid or has expired. Ask your unit admin to send you a new invite or password reset.'
 
-export function Login() {
+export function Login({ onEnterApp }: { onEnterApp: () => void }) {
   const { session, role, loading } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -26,10 +27,19 @@ export function Login() {
   const [passkeyBusy, setPasskeyBusy] = useState(false)
   const [splashMinElapsed, setSplashMinElapsed] = useState(false)
 
+  const signedIn = session !== null
   useEffect(() => {
+    setSplashMinElapsed(false)
     const t = setTimeout(() => setSplashMinElapsed(true), SPLASH_MIN_MS)
     return () => clearTimeout(t)
-  }, [])
+  }, [signedIn])
+
+  // Layout effect so the reveal overlay is up before the browser paints the
+  // redirect below, with no blank frame between the splash and the overlay.
+  const entering = signedIn && role !== null && !loading && splashMinElapsed
+  useLayoutEffect(() => {
+    if (entering) onEnterApp()
+  }, [entering, onEnterApp])
 
   // Don't render the form (and its interactive sign-in buttons) until we
   // definitively know whether a session already exists -- otherwise there's
@@ -41,11 +51,7 @@ export function Login() {
   if (loading || !splashMinElapsed) {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-2 bg-surface">
-        <img
-          src={`${import.meta.env.BASE_URL}atlas-wordmark-dark.png`}
-          alt="ATLAS"
-          className="w-72 opacity-0 [animation:logo-pop_0.6s_ease-out_forwards]"
-        />
+        <SplashLogo className="opacity-0 [animation:logo-pop_0.6s_ease-out_forwards]" />
       </div>
     )
   }

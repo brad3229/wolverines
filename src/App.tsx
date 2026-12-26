@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState } from 'react'
+import { Suspense, lazy, useCallback, useState } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthContext, useAuthState } from './hooks/useAuth'
 import { RequireRole } from './components/RequireRole'
@@ -8,6 +8,7 @@ import { MfaChallenge } from './components/MfaChallenge'
 import { MfaEnrollmentRequired } from './components/MfaEnrollmentRequired'
 import { SetPassword } from './components/SetPassword'
 import { LoadingScreen } from './components/LoadingScreen'
+import { SignInReveal } from './components/SignInReveal'
 import { initialAuthFlowType } from './lib/authFlow'
 import {
   IconDashboard,
@@ -147,6 +148,10 @@ const SOLDIER_NAV: NavItem[] = [
 function App() {
   const auth = useAuthState()
   const [passwordJustSet, setPasswordJustSet] = useState(false)
+  // Held here so an MFA screen interrupting the reveal only postpones it.
+  const [revealing, setRevealing] = useState(false)
+  const startReveal = useCallback(() => setRevealing(true), [])
+  const endReveal = useCallback(() => setRevealing(false), [])
   const adminNav = buildAdminNav(
     auth.pendingSutaCount,
     auth.pendingEditRequestCount,
@@ -184,6 +189,7 @@ function App() {
 
   return (
     <AuthContext.Provider value={auth}>
+      {revealing && <SignInReveal onDone={endReveal} />}
       <BrowserRouter basename={import.meta.env.BASE_URL}>
         <Suspense fallback={<LoadingScreen />}>
         <Routes>
@@ -191,8 +197,8 @@ function App() {
               bare site root with the session token in the URL hash. Rendering Login here
               (instead of an immediate <Navigate> to /login) lets its own session check
               wait for that hash to be consumed before anything touches the URL. */}
-          <Route path="/" element={<Login />} />
-          <Route path="/login" element={<Login />} />
+          <Route path="/" element={<Login onEnterApp={startReveal} />} />
+          <Route path="/login" element={<Login onEnterApp={startReveal} />} />
 
           <Route
             path="/admin/dashboard"
