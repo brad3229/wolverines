@@ -51,6 +51,16 @@ Deno.serve(async (req) => {
       })
     }
 
+    // Only for an admin of one of the caller's units: the service-level client below can
+    // remove anyone's second factor.
+    const { data: canAdmin } = await callerClient.rpc('can_admin_profile', { p_profile_id: profileId })
+    if (canAdmin !== true) {
+      return new Response(JSON.stringify({ error: "That account isn't in your unit." }), {
+        status: 403,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+
     const adminClient = createClient(
       Deno.env.get('SUPABASE_URL')!,
       JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS')!).default,

@@ -57,7 +57,7 @@ Deno.serve(async (req) => {
 
   const { data: subscriptions } = await supabase
     .from('push_subscriptions')
-    .select('endpoint, p256dh, auth')
+    .select('profile_id, endpoint, p256dh, auth')
 
   if (!subscriptions?.length) {
     return new Response(
@@ -66,10 +66,35 @@ Deno.serve(async (req) => {
     )
   }
 
+  // A drill goes only to its own unit: Soldiers on its current roster and its admins.
+  const unitIds = [...new Set(events.map((event) => event.unit_id as string))]
+  const [{ data: roster, error: rosterError }, { data: admins, error: adminsError }] = await Promise.all([
+    supabase.from('unit_soldiers').select('unit_id, soldiers(profile_id)').in('unit_id', unitIds).is('left_at', null),
+    supabase.from('unit_admins').select('unit_id, profile_id').in('unit_id', unitIds),
+  ])
+  if (rosterError || adminsError) {
+    return new Response(JSON.stringify({ error: (rosterError ?? adminsError)!.message }), {
+      status: 500,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    })
+  }
+  const membersByUnit = new Map<string, Set<string>>()
+  const addMember = (unitId: string, profileId: string | null | undefined) => {
+    if (!profileId) return
+    if (!membersByUnit.has(unitId)) membersByUnit.set(unitId, new Set())
+    membersByUnit.get(unitId)!.add(profileId)
+  }
+  for (const row of roster ?? []) {
+    const soldier = row.soldiers as unknown as { profile_id: string | null } | null
+    addMember(row.unit_id, soldier?.profile_id)
+  }
+  for (const row of admins ?? []) addMember(row.unit_id, row.profile_id)
+
   let sent = 0
   const stale: string[] = []
 
   for (const event of events) {
+    const members = membersByUnit.get(event.unit_id) ?? new Set<string>()
     const eventDate = new Date(event.event_date + 'T00:00:00')
     const dateStr = eventDate.toLocaleDateString('en-US', {
       weekday: 'short',
@@ -84,6 +109,7 @@ Deno.serve(async (req) => {
     })
 
     for (const sub of subscriptions) {
+      if (!members.has(sub.profile_id)) continue
       try {
         await webpush.sendNotification(
           { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },

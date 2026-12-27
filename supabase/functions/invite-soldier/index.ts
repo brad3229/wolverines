@@ -53,6 +53,16 @@ Deno.serve(async (req) => {
       })
     }
 
+    // Only for a Soldier on one of the caller's rosters: the service-level client below
+    // can reach every unit's accounts.
+    const { data: canAdmin } = await callerClient.rpc('can_admin_soldier', { p_soldier_id: soldierId })
+    if (canAdmin !== true) {
+      return new Response(JSON.stringify({ error: "That Soldier isn't in your unit." }), {
+        status: 403,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+
     const adminClient = createClient(
       Deno.env.get('SUPABASE_URL')!,
       JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS')!).default,
