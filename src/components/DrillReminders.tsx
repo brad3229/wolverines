@@ -1,6 +1,8 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { usePushReminders } from '../hooks/usePushReminders'
 import { remindersTurnedOff } from '../lib/pushNotifications'
+import { isInstalled, isIos } from '../lib/install'
 import { IconBell } from './icons'
 
 const DISMISSED_KEY = 'atlas.reminderPromptDismissed'
@@ -15,8 +17,7 @@ function readDismissed(): boolean {
 
 // iPhones and iPads only offer push to apps opened from the home screen.
 function needsHomeScreenInstall(): boolean {
-  const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
-  return isIos && !window.matchMedia('(display-mode: standalone)').matches
+  return isIos() && !isInstalled()
 }
 
 // The on/off switch on the Profile (soldier) and Security (admin) pages.
@@ -69,8 +70,9 @@ export function DrillReminderSetting() {
 }
 
 // Dashboard nudge, shown only to people who could turn reminders on and
-// haven't said no.
-export function DrillReminderPrompt() {
+// haven't said no. With `fullScreen`, it takes over the screen in the installed
+// app, where people who don't read cards will still see it.
+export function DrillReminderPrompt({ fullScreen = false }: { fullScreen?: boolean }) {
   const { status, busy, error, toggle } = usePushReminders()
   const [dismissed, setDismissed] = useState(readDismissed)
 
@@ -84,6 +86,32 @@ export function DrillReminderPrompt() {
       // Not remembered, but still hidden for now.
     }
     setDismissed(true)
+  }
+
+  if (fullScreen && isInstalled()) {
+    return createPortal(
+      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-surface px-6 text-center">
+        <IconBell className="mb-6 h-20 w-20 text-accent-soft-ink" />
+        <h2 className="mb-10 font-display text-4xl font-semibold">Don&rsquo;t miss drill</h2>
+        <button
+          type="button"
+          onClick={toggle}
+          disabled={busy}
+          className="w-full max-w-sm rounded-xl bg-accent px-4 py-5 text-xl font-bold tracking-wide text-accent-ink disabled:opacity-50"
+        >
+          {busy ? 'TURNING ON...' : 'TURN ON REMINDERS'}
+        </button>
+        {error && <p className="mt-4 text-sm text-bad-ink">{error}</p>}
+        <button
+          type="button"
+          onClick={dismiss}
+          className="mt-5 px-4 py-2 text-sm font-semibold text-ink-muted underline underline-offset-2"
+        >
+          Not now
+        </button>
+      </div>,
+      document.body,
+    )
   }
 
   return (

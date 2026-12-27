@@ -1,3 +1,5 @@
+import { parseInviteHash } from './invite'
+
 // Supabase auth emails (invite, password recovery) redirect back with a `type` param
 // in the URL hash alongside the session tokens. The Supabase client consumes that hash
 // asynchronously to establish a session and then clears it from the URL, so this has to
@@ -18,3 +20,6 @@ export const initialAuthError = initialParams?.get('error')
       description: initialParams.get('error_description'),
     }
   : null
+
+// An ATLAS invite code or link (see lib/invite), as opposed to an emailed one.
+export const initialInvite = typeof window !== 'undefined' ? parseInviteHash(window.location.hash) : null

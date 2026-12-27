@@ -7,9 +7,10 @@ import type { NavItem } from './components/SideNav'
 import { MfaChallenge } from './components/MfaChallenge'
 import { MfaEnrollmentRequired } from './components/MfaEnrollmentRequired'
 import { SetPassword } from './components/SetPassword'
+import { AcceptInvite } from './components/AcceptInvite'
 import { LoadingScreen } from './components/LoadingScreen'
 import { SignInReveal } from './components/SignInReveal'
-import { initialAuthFlowType } from './lib/authFlow'
+import { initialAuthFlowType, initialInvite } from './lib/authFlow'
 import { renewPushSubscription } from './lib/pushNotifications'
 import {
   IconDashboard,
@@ -156,6 +157,7 @@ function CalendarRedirect() {
 function App() {
   const auth = useAuthState()
   const [passwordJustSet, setPasswordJustSet] = useState(false)
+  const [invite, setInvite] = useState(initialInvite)
   // Held here so an MFA screen interrupting the reveal only postpones it.
   const [revealing, setRevealing] = useState(false)
   const startReveal = useCallback(() => setRevealing(true), [])
@@ -173,6 +175,8 @@ function App() {
     auth.pendingTaskVerificationCount,
     auth.pendingGearRequestCount,
   )
+
+  if (invite) return <AcceptInvite invite={invite} onDone={() => setInvite(null)} />
 
   const needsPasswordSetup =
     (initialAuthFlowType === 'invite' || initialAuthFlowType === 'recovery') && auth.session && !passwordJustSet

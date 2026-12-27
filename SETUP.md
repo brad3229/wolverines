@@ -18,13 +18,13 @@ the auto-profile trigger, and RLS policies.
 3. Add their roster entry in the app once logged in, or insert one directly.
 
 ## 4. Deploy the invite-soldier edge function
-This function uses the service-role key server-side to invite Soldier accounts
-by email — it must never run in the browser.
+This function creates Soldier accounts and the one-time codes behind the invite
+QR codes. It uses the project's secret key server-side, so it must never run in
+the browser. No email is sent.
 ```
 supabase functions deploy invite-soldier
-supabase secrets set SUPABASE_SERVICE_ROLE_KEY=<your service role key>
 ```
-(`SUPABASE_URL` and `SUPABASE_ANON_KEY` are already available to edge functions by default.)
+(The project URL and API keys are already available to edge functions by default.)
 
 ## 5. Run the app
 ```

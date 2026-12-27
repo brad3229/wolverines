@@ -38,8 +38,15 @@ Deno.serve(async (req) => {
       })
     }
 
-    const { email, soldierId, redirectTo } = await req.json()
-    if (!email || !soldierId) {
+    const { action, email, soldierId } = await req.json()
+    // Copies of ATLAS from before invite codes send no action and expect an email.
+    if (action !== 'create' && action !== 'status') {
+      return new Response(JSON.stringify({ error: 'ATLAS was updated. Close it, reopen it and try again.' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+    if (!soldierId || (action === 'create' && !email)) {
       return new Response(JSON.stringify({ error: 'email and soldierId are required' }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -51,34 +58,52 @@ Deno.serve(async (req) => {
       JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS')!).default,
     )
 
-    // Re-inviting (e.g. the first invite email pointed at a broken redirect) hits a
-    // stale, unconfirmed auth user left over from the earlier invite -- inviteUserByEmail
-    // errors "already registered" on that email otherwise. Since nothing was ever set up
-    // on it (no confirmed sign-in), it's safe to drop and re-create; an account the
-    // Soldier has actually signed into is left alone and reported back as a real error.
-    const { data: existingSoldier } = await adminClient
+    // Re-inviting hits a pending auth user left over from the earlier invite. Nothing was
+    // ever set up on it (no confirmed sign-in), so it's safe to drop and re-create, which
+    // also kills the earlier code. An account the Soldier has actually signed into is left
+    // alone and reported back as a real error.
+    const { data: existingSoldier, error: soldierError } = await adminClient
       .from('soldiers')
       .select('profile_id')
       .eq('id', soldierId)
       .single()
-    if (existingSoldier?.profile_id) {
-      const { data: existingUser } = await adminClient.auth.admin.getUserById(existingSoldier.profile_id)
+    if (soldierError) {
+      return new Response(JSON.stringify({ error: soldierError.message }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+    const { data: existingUser, error: userError } = existingSoldier.profile_id
+      ? await adminClient.auth.admin.getUserById(existingSoldier.profile_id)
+      : { data: null, error: null }
+    // Anything but "no such user" leaves it unknown whether the account is active, so stop
+    // here rather than risk replacing it.
+    if (userError && userError.status !== 404) throw userError
+
+    if (action === 'status') {
+      return new Response(JSON.stringify({ accepted: Boolean(existingUser?.user?.last_sign_in_at) }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+
+    if (existingSoldier.profile_id) {
       if (existingUser?.user) {
         if (existingUser.user.last_sign_in_at) {
           return new Response(
             JSON.stringify({
-              error: 'This Soldier already has an active account. Use password reset instead of re-inviting.',
+              error: 'This Soldier already has an active account.',
             }),
             { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
           )
         }
-        await adminClient.auth.admin.deleteUser(existingSoldier.profile_id)
+        const { error: deleteError } = await adminClient.auth.admin.deleteUser(existingSoldier.profile_id)
+        if (deleteError) throw deleteError
       }
     }
 
-    const { data: invited, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(email, {
-      data: { role: 'soldier' },
-      redirectTo,
+    const { data: invited, error: inviteError } = await adminClient.auth.admin.generateLink({
+      type: 'invite',
+      email,
     })
     if (inviteError) {
       return new Response(JSON.stringify({ error: inviteError.message }), {
@@ -92,13 +117,15 @@ Deno.serve(async (req) => {
       .update({ profile_id: invited.user.id })
       .eq('id', soldierId)
     if (linkError) {
+      // Left behind, it would block every later invite to this email.
+      await adminClient.auth.admin.deleteUser(invited.user.id)
       return new Response(JSON.stringify({ error: linkError.message }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
 
-    return new Response(JSON.stringify({ profileId: invited.user.id }), {
+    return new Response(JSON.stringify({ token: invited.properties.hashed_token }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
   } catch (err) {

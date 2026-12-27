@@ -107,7 +107,7 @@ export function Dashboard() {
     <div className="mx-auto max-w-[760px]">
       {loadError && <p className="mb-4 text-sm text-bad-ink">{loadError}</p>}
 
-      <DrillReminderPrompt />
+      <DrillReminderPrompt fullScreen />
 
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
         <StatTile

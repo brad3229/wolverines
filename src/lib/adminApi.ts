@@ -2,18 +2,22 @@ import { supabase } from './supabaseClient'
 import { functionErrorMessage } from './errors'
 import type { UserRole } from '../types/database'
 
-export async function inviteSoldierAccount(params: { email: string; soldierId: string }) {
-  // Supabase's invite email redirects here after the recipient clicks it -- pass the
-  // app's own current origin/base so the invite lands back on this deployment (GitHub
-  // Pages, a preview URL, or localhost during dev) instead of the project's default
-  // Site URL. This exact URL must also be added to Supabase's Auth > URL Configuration
-  // > Redirect URLs allow list, or Supabase will refuse the redirect.
-  const redirectTo = `${window.location.origin}${import.meta.env.BASE_URL}`
+// Creates (or replaces) a Soldier's pending account and returns the one-time
+// token for its invite link. No email is sent.
+export async function createSoldierInvite(params: { email: string; soldierId: string }) {
   const { data, error } = await supabase.functions.invoke('invite-soldier', {
-    body: { email: params.email, soldierId: params.soldierId, redirectTo },
+    body: { action: 'create', email: params.email, soldierId: params.soldierId },
   })
-  if (error) throw new Error(await functionErrorMessage(error, 'Failed to send invite'))
-  return data as { profileId: string }
+  if (error) throw new Error(await functionErrorMessage(error, 'Failed to create invite'))
+  return (data as { token: string }).token
+}
+
+export async function isInviteAccepted(soldierId: string) {
+  const { data, error } = await supabase.functions.invoke('invite-soldier', {
+    body: { action: 'status', soldierId },
+  })
+  if (error) throw new Error(await functionErrorMessage(error, 'Failed to check invite'))
+  return (data as { accepted: boolean }).accepted
 }
 
 export async function setUserRole(params: { profileId: string; role: UserRole }) {

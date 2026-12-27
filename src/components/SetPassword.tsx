@@ -1,21 +1,7 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabaseClient'
 import { errorMessage } from '../lib/errors'
-
-interface PasswordRequirement {
-  label: string
-  met: boolean
-}
-
-function passwordRequirements(password: string): PasswordRequirement[] {
-  return [
-    { label: 'At least 8 characters', met: password.length >= 8 },
-    { label: 'At least one letter', met: /[a-zA-Z]/.test(password) },
-    { label: 'At least one uppercase letter', met: /[A-Z]/.test(password) },
-    { label: 'At least one number', met: /[0-9]/.test(password) },
-    { label: 'At least one symbol', met: /[^a-zA-Z0-9]/.test(password) },
-  ]
-}
+import { passwordRequirements } from '../lib/password'
 
 export function SetPassword({ onDone }: { onDone: () => void }) {
   const [password, setPassword] = useState('')

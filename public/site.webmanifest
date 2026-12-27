@@ -13,6 +13,16 @@
       "src": "/wolverines/favicon.svg",
       "type": "image/svg+xml",
       "sizes": "any"
+    },
+    {
+      "src": "/wolverines/icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "/wolverines/icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512"
     }
   ]
 }

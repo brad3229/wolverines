@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { getSoldier, updateSoldier } from '../../lib/soldiers'
-import { inviteSoldierAccount, setUserRole } from '../../lib/adminApi'
+import { isInviteAccepted, setUserRole } from '../../lib/adminApi'
 import { getProfileRole } from '../../lib/profiles'
 import { errorMessage } from '../../lib/errors'
 import { listEditRequests, reviewEditRequest, coerceEditRequestValue, formatEditRequestValue } from '../../lib/editRequests'
@@ -22,6 +22,7 @@ import {
 } from '../../lib/weaponsQual'
 import { formatDate, todayLocalDateString } from '../../lib/dates'
 import { SoldierForm, soldierFormValuesToPayload } from '../../components/SoldierForm'
+import { InviteSoldier } from '../../components/InviteSoldier'
 import { BackButton } from '../../components/BackButton'
 import { SoldierAvatar } from '../../components/SoldierAvatar'
 import { LoadingScreen } from '../../components/LoadingScreen'
@@ -82,9 +83,7 @@ export function SoldierDetail({ panelId, onClose }: { panelId?: string; onClose?
   const { session, refreshPendingCounts } = useAuth()
   const [soldier, setSoldier] = useState<Soldier | null>(null)
   const [editRequests, setEditRequests] = useState<EditRequest[]>([])
-  const [inviteEmail, setInviteEmail] = useState('')
-  const [inviteStatus, setInviteStatus] = useState<string | null>(null)
-  const [showEmailInput, setShowEmailInput] = useState(false)
+  const [inviteAccepted, setInviteAccepted] = useState<boolean | null>(null)
   const [accountRole, setAccountRole] = useState<UserRole | null>(null)
   const [confirmingRoleChange, setConfirmingRoleChange] = useState(false)
   const [roleChangeLoading, setRoleChangeLoading] = useState(false)
@@ -118,8 +117,13 @@ export function SoldierDetail({ panelId, onClose }: { panelId?: string; onClose?
       .then((s) => {
         if (!active) return
         setSoldier(s)
-        setInviteEmail(s.personal_email ?? '')
         if (s.profile_id) getProfileRole(s.profile_id).then((r) => { if (active) setAccountRole(r) })
+        setInviteAccepted(null)
+        if (s.profile_id) {
+          isInviteAccepted(s.id)
+            .then((accepted) => { if (active) setInviteAccepted(accepted) })
+            .catch(() => {})
+        }
 
         getAttendanceHistory(s.id).then(({ history, rate }) => {
           if (!active) return
@@ -153,21 +157,6 @@ export function SoldierDetail({ panelId, onClose }: { panelId?: string; onClose?
   useEffect(refresh, [id])
 
   if (!soldier) return loadError ? <p className="text-sm text-bad-ink">{loadError}</p> : <LoadingScreen />
-
-  async function handleInvite() {
-    if (!id || !inviteEmail) return
-    if (session?.user.email?.toLowerCase() === inviteEmail.trim().toLowerCase()) {
-      setInviteStatus("That's your own admin login email — invite the Soldier's own email instead.")
-      return
-    }
-    setInviteStatus('Sending invite...')
-    try {
-      await inviteSoldierAccount({ email: inviteEmail, soldierId: id })
-      setInviteStatus('Invite sent.')
-    } catch (err) {
-      setInviteStatus(errorMessage(err, 'Failed to send invite'))
-    }
-  }
 
   async function handleLinkToMyAccount() {
     if (!id || !session) return
@@ -451,58 +440,7 @@ export function SoldierDetail({ panelId, onClose }: { panelId?: string; onClose?
           <h2 className="mb-3 font-display text-[15px] font-semibold tracking-wide text-ink-dim">
             INVITE SOLDIER ACCOUNT
           </h2>
-          {soldier.personal_email && !showEmailInput ? (
-            <div className="flex flex-wrap items-center gap-3">
-              <p className="text-sm text-ink-dim">
-                Send invite to <span className="font-semibold text-ink">{soldier.personal_email}</span>
-              </p>
-              <button
-                onClick={handleInvite}
-                className="rounded-md bg-accent px-4 py-2 text-xs font-bold tracking-wide text-accent-ink"
-              >
-                SEND INVITE
-              </button>
-              <button
-                onClick={() => setShowEmailInput(true)}
-                className="text-xs font-semibold text-ink-muted underline underline-offset-2"
-              >
-                Use a different email
-              </button>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <input
-                type="email"
-                placeholder="soldier@email.com"
-                value={inviteEmail}
-                onChange={(e) => setInviteEmail(e.target.value)}
-                className="flex-1 rounded-md border border-line bg-surface px-3 py-2.5 text-sm text-ink focus:border-accent focus:outline-none"
-              />
-              <button
-                onClick={handleInvite}
-                className="rounded-md bg-accent px-4 py-2.5 text-xs font-bold tracking-wide text-accent-ink"
-              >
-                SEND INVITE
-              </button>
-              {soldier.personal_email && (
-                <button
-                  onClick={() => {
-                    setShowEmailInput(false)
-                    setInviteEmail(soldier.personal_email ?? '')
-                  }}
-                  className="text-xs font-semibold text-ink-muted underline underline-offset-2 sm:self-center"
-                >
-                  Cancel
-                </button>
-              )}
-            </div>
-          )}
-          {!soldier.personal_email && (
-            <p className="mt-2 text-xs text-ink-muted">
-              No personal email on file — add one below under Details, or just type one here.
-            </p>
-          )}
-          {inviteStatus && <p className="mt-2 text-sm text-ink-muted">{inviteStatus}</p>}
+          <InviteSoldier soldier={soldier} label="INVITE" onInvited={refresh} />
 
           {isOwnEmail && (
             <div className="mt-4 border-t border-line pt-4">
@@ -591,27 +529,10 @@ export function SoldierDetail({ panelId, onClose }: { panelId?: string; onClose?
           )}
           {roleChangeError && <p className="mt-2 text-sm text-bad-ink">{roleChangeError}</p>}
 
-          {soldier.profile_id !== session?.user.id && (
+          {inviteAccepted === false && (
             <div className="mt-4 border-t border-line pt-4">
-              <p className="mb-2 text-xs text-ink-muted">
-                Account not confirmed yet, or the invite email never arrived?
-              </p>
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <input
-                  type="email"
-                  placeholder="soldier@email.com"
-                  value={inviteEmail}
-                  onChange={(e) => setInviteEmail(e.target.value)}
-                  className="flex-1 rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none"
-                />
-                <button
-                  onClick={handleInvite}
-                  className="flex-shrink-0 rounded-md bg-neutral-bg px-4 py-2 text-xs font-bold tracking-wide text-neutral-ink"
-                >
-                  RESEND INVITE
-                </button>
-              </div>
-              {inviteStatus && <p className="mt-2 text-sm text-ink-muted">{inviteStatus}</p>}
+              <p className="mb-2 text-sm text-warn-ink">They haven&rsquo;t set up their account yet.</p>
+              <InviteSoldier soldier={soldier} label="NEW CODE" onInvited={refresh} />
             </div>
           )}
         </div>
