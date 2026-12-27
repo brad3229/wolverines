@@ -99,6 +99,7 @@ export function Profile() {
   const [value, setValue] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [notLinked, setNotLinked] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
 
   function refresh() {
@@ -133,6 +134,7 @@ export function Profile() {
   function startEdit(field: FieldKey) {
     if (!soldier) return
     setEditingField(field)
+    setSubmitError(null)
     setFirstName(soldier.first_name)
     setLastName(soldier.last_name)
     setMiddleInitial(soldier.middle_initial ?? '')
@@ -158,6 +160,7 @@ export function Profile() {
   async function submit() {
     if (!soldier || !editingField) return
     setSubmitting(true)
+    setSubmitError(null)
     try {
       if (editingField === 'name') {
         if (firstName !== soldier.first_name) {
@@ -273,6 +276,8 @@ export function Profile() {
       }
       setEditingField(null)
       refresh()
+    } catch (err) {
+      setSubmitError(errorMessage(err, 'Failed to submit change'))
     } finally {
       setSubmitting(false)
     }
@@ -618,6 +623,7 @@ export function Profile() {
               className="w-full rounded-md border border-line bg-surface px-3 py-2.5 text-sm text-ink focus:border-accent focus:outline-none"
             />
           )}
+          {submitError && <p className="mb-3 text-sm text-bad-ink">{submitError}</p>}
           <div className="flex gap-2">
             <button
               disabled={submitting}
