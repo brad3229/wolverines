@@ -10,7 +10,7 @@ self.addEventListener('push', (event) => {
       icon: '/wolverines/favicon.svg',
       badge: '/wolverines/favicon.svg',
       data: { url: data.url ?? '/wolverines/' },
-      tag: 'drill-reminder',
+      tag: data.tag ?? 'drill-reminder',
     })
   )
 })

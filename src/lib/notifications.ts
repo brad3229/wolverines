@@ -43,3 +43,20 @@ export async function notify(params: { profileId: string | null | undefined; tit
     // isn't worth surfacing an error for.
   }
 }
+
+// Whether an admin's devices get a notification for each new request. On unless
+// they've turned it off.
+export async function getRequestAlerts(profileId: string) {
+  const { data, error } = await supabase
+    .from('notification_settings')
+    .select('request_alerts')
+    .eq('profile_id', profileId)
+    .maybeSingle()
+  if (error) throw error
+  return (data?.request_alerts as boolean | undefined) ?? true
+}
+
+export async function setRequestAlerts(profileId: string, on: boolean) {
+  const { error } = await supabase.from('notification_settings').upsert({ profile_id: profileId, request_alerts: on })
+  if (error) throw error
+}

@@ -1,8 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { usePushReminders } from '../hooks/usePushReminders'
 import { remindersTurnedOff } from '../lib/pushNotifications'
 import { isInstalled, isIos } from '../lib/install'
+import { getRequestAlerts, setRequestAlerts } from '../lib/notifications'
+import { errorMessage } from '../lib/errors'
+import { useAuth } from '../hooks/useAuth'
+import { Switch } from './Switch'
 import { IconBell } from './icons'
 
 const DISMISSED_KEY = 'atlas.reminderPromptDismissed'
@@ -20,8 +24,51 @@ function needsHomeScreenInstall(): boolean {
   return isIos() && !isInstalled()
 }
 
-// The on/off switch on the Profile (soldier) and Security (admin) pages.
+function RequestAlertSetting({ profileId }: { profileId: string }) {
+  const [on, setOn] = useState<boolean | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    getRequestAlerts(profileId)
+      .then((value) => active && setOn(value))
+      .catch((err) => active && setError(errorMessage(err, 'Failed to load this setting')))
+    return () => {
+      active = false
+    }
+  }, [profileId])
+
+  async function toggle() {
+    setError(null)
+    setBusy(true)
+    try {
+      await setRequestAlerts(profileId, !on)
+      setOn(!on)
+    } catch (err) {
+      setError(errorMessage(err, 'Failed to save'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="mt-3.5 flex items-center justify-between gap-3 border-t border-line pt-3.5">
+      <div className="min-w-0">
+        <div className="text-sm font-medium">New requests</div>
+        <div className="mt-0.5 text-[11px] text-ink-muted">
+          When a Soldier sends a SUTA, pay, gear or profile request.
+        </div>
+        {error && <div className="mt-1 text-[11px] text-bad-ink">{error}</div>}
+      </div>
+      <Switch on={on === true} disabled={busy || on === null} label="New requests" onToggle={toggle} />
+    </div>
+  )
+}
+
+// The on/off switches on the Profile (soldier) and Security (admin) pages.
 export function DrillReminderSetting() {
+  const { session, role } = useAuth()
   const { status, busy, error, toggle } = usePushReminders()
   const on = status === 'subscribed'
 
@@ -40,32 +87,19 @@ export function DrillReminderSetting() {
     )
   }
   return (
-    <div className="flex items-center justify-between gap-3">
-      <div className="min-w-0">
-        <div className="text-sm font-medium">Drill reminders</div>
-        <div className="mt-0.5 text-[11px] text-ink-muted">Get notified 7 days before upcoming drills.</div>
-        {error && <div className="mt-1 text-[11px] text-bad-ink">{error}</div>}
+    <>
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-sm font-medium">Notifications on this device</div>
+          <div className="mt-0.5 text-[11px] text-ink-muted">
+            {role === 'admin' ? 'Drill reminders, 7 days ahead.' : 'Drill reminders and updates on your requests.'}
+          </div>
+          {error && <div className="mt-1 text-[11px] text-bad-ink">{error}</div>}
+        </div>
+        <Switch on={on} disabled={busy || status === 'loading'} label="Notifications on this device" onToggle={toggle} />
       </div>
-      <button
-        type="button"
-        onClick={toggle}
-        disabled={busy || status === 'loading'}
-        role="switch"
-        aria-checked={on}
-        aria-label="Drill reminders"
-        className={`relative h-7 w-12 flex-shrink-0 rounded-full transition-colors duration-200 disabled:opacity-50 ${
-          on ? 'bg-accent' : 'bg-line'
-        }`}
-      >
-        {/* left is required: without it Safari starts the knob from the
-            button's center, and the slide pushes it out of the track. */}
-        <span
-          className={`absolute left-0.5 top-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform duration-200 ${
-            on ? 'translate-x-5' : 'translate-x-0'
-          }`}
-        />
-      </button>
-    </div>
+      {on && role === 'admin' && session && <RequestAlertSetting profileId={session.user.id} />}
+    </>
   )
 }
 
@@ -120,11 +154,11 @@ export function DrillReminderPrompt({ fullScreen = false }: { fullScreen?: boole
         <IconBell className="h-5 w-5" />
       </div>
       <div className="min-w-0 flex-1 basis-52">
-        <div className="text-sm font-semibold">Get drill reminders</div>
+        <div className="text-sm font-semibold">Turn on notifications</div>
         <div className="mt-0.5 text-xs text-ink-muted">
           {install
-            ? 'In Safari, tap Share, then Add to Home Screen. Open ATLAS from the new icon to turn on reminders.'
-            : 'Get a notification on this device 7 days before each drill.'}
+            ? 'In Safari, tap Share, then Add to Home Screen. Open ATLAS from the new icon to turn on notifications.'
+            : 'Know about drills and requests without opening ATLAS.'}
         </div>
         {error && <div className="mt-1 text-xs text-bad-ink">{error}</div>}
       </div>
