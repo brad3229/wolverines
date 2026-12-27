@@ -94,19 +94,47 @@ async function renew(): Promise<void> {
 }
 
 let renewal: Promise<void> | null = null
+let renewedFor: string | null = null
 
-// Checks this device's sign-up once per page load and replaces it if it has
-// expired. Call only while signed in. Failures are swallowed: the reminder
+// Checks this device's sign-up once per account and page load, and replaces it if
+// it has expired or belongs to whoever was signed in before. Call only while signed in. Failures are swallowed: the reminder
 // switch and dashboard prompt then show it as off, and the next load retries.
-export function renewPushSubscription(): Promise<void> {
-  renewal ??= renew().catch(() => {})
+export function renewPushSubscription(profileId: string): Promise<void> {
+  if (!renewal || renewedFor !== profileId) {
+    renewedFor = profileId
+    // After any earlier check, so two accounts' checks can't interleave.
+    renewal = (renewal ?? Promise.resolve()).then(renew).catch(() => {})
+  }
   return renewal
+}
+
+async function unlink(): Promise<void> {
+  if (!isPushSupported()) return
+  const reg = await navigator.serviceWorker.getRegistration()
+  const sub = await reg?.pushManager.getSubscription()
+  if (!sub) return
+  // Removing it from the browser is enough to stop notifications by itself.
+  await sub.unsubscribe()
+  await supabase.from('push_subscriptions').delete().eq('endpoint', sub.endpoint)
+}
+
+const UNLINK_TIMEOUT_MS = 3000
+
+// Stops this device getting the account's notifications, then signs out. The
+// on/off preference is kept, so signing back in links the device again.
+export async function signOut() {
+  const timeout = new Promise((resolve) => setTimeout(resolve, UNLINK_TIMEOUT_MS))
+  await Promise.race([unlink().catch(() => {}), timeout])
+  renewal = null
+  renewedFor = null
+  return supabase.auth.signOut()
 }
 
 export async function getPushStatus(): Promise<PushStatus> {
   if (!isPushSupported()) return 'unsupported'
   if (Notification.permission === 'denied') return 'denied'
-  await renewPushSubscription()
+  const { data } = await supabase.auth.getSession()
+  if (data.session) await renewPushSubscription(data.session.user.id)
   const reg = await navigator.serviceWorker.ready
   return (await reg.pushManager.getSubscription()) ? 'subscribed' : 'unsubscribed'
 }

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { verifyFactor } from '../lib/mfa'
 import { errorMessage } from '../lib/errors'
 import { useAuth } from '../hooks/useAuth'
-import { supabase } from '../lib/supabaseClient'
+import { signOut } from '../lib/pushNotifications'
 
 export function MfaChallenge() {
   const { mfaFactorId, clearMfaChallenge } = useAuth()
@@ -56,7 +56,7 @@ export function MfaChallenge() {
         </button>
         <button
           type="button"
-          onClick={() => supabase.auth.signOut()}
+          onClick={() => signOut()}
           className="w-full text-center text-xs text-ink-muted hover:text-ink-dim"
         >
           Sign out

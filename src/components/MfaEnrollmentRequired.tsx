@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { enrollTotp, verifyFactor } from '../lib/mfa'
 import { errorMessage } from '../lib/errors'
 import { useAuth } from '../hooks/useAuth'
-import { supabase } from '../lib/supabaseClient'
+import { signOut } from '../lib/pushNotifications'
 import { CopyButton } from './CopyButton'
 
 // Blocks the whole app for an admin account with no verified MFA factor --
@@ -130,7 +130,7 @@ export function MfaEnrollmentRequired() {
         )}
         <button
           type="button"
-          onClick={() => supabase.auth.signOut()}
+          onClick={() => signOut()}
           className="w-full text-center text-xs text-ink-muted hover:text-ink-dim"
         >
           Sign out

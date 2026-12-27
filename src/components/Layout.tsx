@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { supabase } from '../lib/supabaseClient'
+import { signOut } from '../lib/pushNotifications'
 import { useAuth } from '../hooks/useAuth'
 import { NotificationBell, NotificationListPanel, useNotificationPanel } from './NotificationBell'
 import { NavAvatar, NavList, SideNav } from './SideNav'
@@ -111,7 +111,7 @@ export function Layout({
           {!hasSettingsPage && (
             <div className="border-t border-rail-line p-2.5">
               <button
-                onClick={() => supabase.auth.signOut()}
+                onClick={() => signOut()}
                 className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-[13px] font-semibold tracking-wide text-bad-ink hover:bg-rail-hover"
               >
                 SIGN OUT
@@ -166,7 +166,7 @@ export function Layout({
           {!profileLink && <NotificationBell />}
           {mobileNav !== 'menu' && (
             <button
-              onClick={() => supabase.auth.signOut()}
+              onClick={() => signOut()}
               className="rounded-md bg-neutral-bg px-3 py-1.5 text-xs font-semibold tracking-wide text-neutral-ink transition-colors hover:bg-line"
             >
               SIGN OUT
@@ -188,7 +188,7 @@ export function Layout({
           <div className="ml-auto flex items-center gap-2.5">
             <NotificationBell />
             <button
-              onClick={() => supabase.auth.signOut()}
+              onClick={() => signOut()}
               className="rounded-md bg-neutral-bg px-3 py-1.5 text-xs font-semibold tracking-wide text-neutral-ink transition-colors hover:bg-line"
             >
               SIGN OUT

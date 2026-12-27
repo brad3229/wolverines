@@ -163,10 +163,10 @@ function App() {
   const startReveal = useCallback(() => setRevealing(true), [])
   const endReveal = useCallback(() => setRevealing(false), [])
 
-  const signedIn = auth.role !== null
+  const signedInAs = auth.role !== null ? auth.session?.user.id : undefined
   useEffect(() => {
-    if (signedIn) renewPushSubscription()
-  }, [signedIn])
+    if (signedInAs) renewPushSubscription(signedInAs)
+  }, [signedInAs])
 
   const adminNav = buildAdminNav(
     auth.pendingSutaCount,

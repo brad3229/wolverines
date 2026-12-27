@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { supabase } from '../lib/supabaseClient'
+import { signOut } from '../lib/pushNotifications'
 import { useAuth } from '../hooks/useAuth'
 import { AvatarUploader } from '../components/AvatarUploader'
 import { registerPasskey, listPasskeys, deletePasskey, browserSupportsPasskeys } from '../lib/passkey'
@@ -105,7 +105,7 @@ export function Settings() {
       <h2 className="mb-2.5 font-display text-sm font-semibold tracking-wide text-ink-dim">ACCOUNT</h2>
       <div className="rounded-xl border border-line bg-panel p-1.5">
         <button
-          onClick={() => supabase.auth.signOut()}
+          onClick={() => signOut()}
           className="flex w-full items-center justify-between px-3 py-3 text-left text-sm font-semibold text-bad-ink"
         >
           Sign out
