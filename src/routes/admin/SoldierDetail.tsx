@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { getSoldier, updateSoldier } from '../../lib/soldiers'
-import { isInviteAccepted, setUserRole } from '../../lib/adminApi'
+import { getLastSignIn, setUserRole } from '../../lib/adminApi'
 import { getProfileRole } from '../../lib/profiles'
 import { errorMessage } from '../../lib/errors'
 import { listEditRequests, reviewEditRequest, coerceEditRequestValue, formatEditRequestValue } from '../../lib/editRequests'
@@ -22,7 +22,7 @@ import {
 } from '../../lib/weaponsQual'
 import { formatDate, todayLocalDateString } from '../../lib/dates'
 import { SoldierForm, soldierFormValuesToPayload } from '../../components/SoldierForm'
-import { InviteSoldier } from '../../components/InviteSoldier'
+import { InviteSoldier, ResetPassword } from '../../components/InviteSoldier'
 import { BackButton } from '../../components/BackButton'
 import { SoldierAvatar } from '../../components/SoldierAvatar'
 import { LoadingScreen } from '../../components/LoadingScreen'
@@ -120,8 +120,8 @@ export function SoldierDetail({ panelId, onClose }: { panelId?: string; onClose?
         if (s.profile_id) getProfileRole(s.profile_id).then((r) => { if (active) setAccountRole(r) })
         setInviteAccepted(null)
         if (s.profile_id) {
-          isInviteAccepted(s.id)
-            .then((accepted) => { if (active) setInviteAccepted(accepted) })
+          getLastSignIn(s.id)
+            .then((lastSignIn) => { if (active) setInviteAccepted(lastSignIn !== null) })
             .catch(() => {})
         }
 
@@ -529,6 +529,11 @@ export function SoldierDetail({ panelId, onClose }: { panelId?: string; onClose?
           )}
           {roleChangeError && <p className="mt-2 text-sm text-bad-ink">{roleChangeError}</p>}
 
+          {inviteAccepted && soldier.profile_id !== session?.user.id && (
+            <div className="mt-4 border-t border-line pt-4">
+              <ResetPassword soldier={soldier} />
+            </div>
+          )}
           {inviteAccepted === false && (
             <div className="mt-4 border-t border-line pt-4">
               <p className="mb-2 text-sm text-warn-ink">They haven&rsquo;t set up their account yet.</p>

@@ -2,6 +2,7 @@ import { useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { supabase } from '../lib/supabaseClient'
 import { errorMessage } from '../lib/errors'
+import { listVerifiedTotpFactor, verifyFactor } from '../lib/mfa'
 import { passwordRequirements } from '../lib/password'
 import type { InviteLink } from '../lib/invite'
 import {
@@ -13,7 +14,7 @@ import {
   subscribeInstallPrompt,
 } from '../lib/install'
 
-type Step = 'name' | 'password' | 'install' | 'not-me' | 'expired'
+type Step = 'name' | 'password' | '2fa' | 'changed' | 'install' | 'not-me' | 'expired'
 
 const BIG_BUTTON =
   'w-full rounded-xl bg-accent px-4 py-5 text-xl font-bold tracking-wide text-accent-ink transition-opacity disabled:opacity-40'
@@ -163,9 +164,54 @@ export function AcceptInvite({ invite, onDone }: { invite: InviteLink; onDone: (
   const [hidden, setHidden] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [code, setCode] = useState('')
 
+  const isReset = invite.type === 'recovery'
   const requirements = passwordRequirements(password)
   const ready = requirements.every((r) => r.met)
+
+  // Also checks who is signed in, so a password never lands on someone else's
+  // account if this browser has changed hands since.
+  async function alreadyVerified() {
+    if (readVerified() !== invite.token) return false
+    const { data } = await supabase.auth.getSession()
+    return data.session?.user.email?.toLowerCase() === invite.email.toLowerCase()
+  }
+
+  async function updatePassword() {
+    const { error } = await supabase.auth.updateUser({ password })
+    if (error?.code === 'insufficient_aal') {
+      setStep('2fa')
+      return
+    }
+    // "Changing" it to the one they already had is fine: they know it now.
+    if (error && error.code !== 'same_password') {
+      if (error.name === 'AuthSessionMissingError') setStep('expired')
+      else setError(error.status ? error.message : 'No signal. Try again.')
+      return
+    }
+    writeVerified(null)
+    window.history.replaceState(null, '', window.location.pathname)
+    if (isInstalled() || !(isIos() || isAndroid())) onDone()
+    else setStep(isReset ? 'changed' : 'install')
+  }
+
+  async function submitCode(e: React.FormEvent) {
+    e.preventDefault()
+    setError(null)
+    setSaving(true)
+    try {
+      const factor = await listVerifiedTotpFactor()
+      if (!factor) throw new Error('Ask another admin to reset your 2FA.')
+      await verifyFactor(factor.id, code)
+      await updatePassword()
+    } catch (err) {
+      setCode('')
+      setError(errorMessage(err, 'Wrong code. Try again.'))
+    } finally {
+      setSaving(false)
+    }
+  }
 
   async function savePassword(e: React.FormEvent) {
     e.preventDefault()
@@ -175,8 +221,8 @@ export function AcceptInvite({ invite, onDone }: { invite: InviteLink; onDone: (
     try {
       // The token is only spent here, so closing the page before this point
       // leaves the link working.
-      if (readVerified() !== invite.token) {
-        const { error } = await supabase.auth.verifyOtp({ token_hash: invite.token, type: 'invite' })
+      if (!(await alreadyVerified())) {
+        const { error } = await supabase.auth.verifyOtp({ token_hash: invite.token, type: invite.type })
         if (error) {
           // Supabase answers a used, replaced or expired token with a 4xx.
           if (error.code === 'otp_expired' || error.status === 403) setStep('expired')
@@ -185,16 +231,7 @@ export function AcceptInvite({ invite, onDone }: { invite: InviteLink; onDone: (
         }
         writeVerified(invite.token)
       }
-      const { error } = await supabase.auth.updateUser({ password })
-      if (error) {
-        if (error.name === 'AuthSessionMissingError') setStep('expired')
-        else setError(error.status ? error.message : 'No signal. Try again.')
-        return
-      }
-      writeVerified(null)
-      window.history.replaceState(null, '', window.location.pathname)
-      if (!isInstalled() && (isIos() || isAndroid())) setStep('install')
-      else onDone()
+      await updatePassword()
     } catch (err) {
       setError(errorMessage(err, 'That didn’t work. Try again.'))
     } finally {
@@ -203,6 +240,52 @@ export function AcceptInvite({ invite, onDone }: { invite: InviteLink; onDone: (
   }
 
   if (step === 'install') return <InstallStep email={invite.email} onDone={onDone} />
+
+  if (step === 'changed') {
+    return (
+      <Screen>
+        <h1 className="mb-6 font-display text-4xl font-semibold">Password changed</h1>
+        <div className="mx-auto mb-6 w-fit">{AppPicture}</div>
+        <p className="text-xl font-bold">Open ATLAS from your home screen and sign in.</p>
+        <p className="mt-6 text-sm text-ink-muted">
+          Sign in with
+          <strong className="block break-all text-base text-ink">{invite.email}</strong>
+        </p>
+        <button type="button" onClick={() => setStep('install')} className={SMALL_LINK}>
+          ATLAS isn&rsquo;t on my home screen
+        </button>
+      </Screen>
+    )
+  }
+
+  if (step === '2fa') {
+    return (
+      <Screen>
+        <form onSubmit={submitCode}>
+          <h1 className="mb-3 font-display text-3xl font-semibold">Enter your 2FA code</h1>
+          <p className="mb-6 text-base text-ink-dim">Open your authenticator app. Type the 6 numbers.</p>
+          <input
+            aria-label="2FA code"
+            autoFocus
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={6}
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+            className="mb-5 w-full rounded-xl border border-line bg-panel py-4 text-center text-2xl tracking-[0.3em] text-ink focus:border-accent focus:outline-none"
+          />
+          {error && (
+            <p role="alert" className="mb-4 text-base font-semibold text-bad-ink">
+              {error}
+            </p>
+          )}
+          <button type="submit" disabled={code.length !== 6 || saving} className={BIG_BUTTON}>
+            {saving ? 'SAVING...' : 'SAVE'}
+          </button>
+        </form>
+      </Screen>
+    )
+  }
 
   if (step === 'not-me' || step === 'expired') {
     return (
@@ -241,7 +324,7 @@ export function AcceptInvite({ invite, onDone }: { invite: InviteLink; onDone: (
   return (
     <Screen>
       <form onSubmit={savePassword}>
-        <h1 className="mb-6 font-display text-3xl font-semibold">Make a password</h1>
+        <h1 className="mb-6 font-display text-3xl font-semibold">{isReset ? 'Make a new password' : 'Make a password'}</h1>
         {/* Lets the phone save the password under the right login. */}
         <input type="email" autoComplete="username" value={invite.email} readOnly hidden />
         <div className="relative">

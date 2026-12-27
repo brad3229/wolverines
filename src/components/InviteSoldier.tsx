@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { encode } from 'uqr'
-import { createSoldierInvite, isInviteAccepted } from '../lib/adminApi'
+import { createPasswordReset, createSoldierInvite, getLastSignIn } from '../lib/adminApi'
 import { buildInviteUrl } from '../lib/invite'
 import { errorMessage } from '../lib/errors'
 import { useAuth } from '../hooks/useAuth'
 import type { Soldier } from '../types/database'
 
-const ACCEPTED_POLL_MS = 5000
+const SIGN_IN_POLL_MS = 5000
 
 // Always dark on white with a wide border, whatever the theme: phone cameras
 // struggle with anything else.
@@ -21,7 +21,7 @@ function QrCode({ value }: { value: string }) {
       viewBox={`0 0 ${size} ${size}`}
       shapeRendering="crispEdges"
       role="img"
-      aria-label="Invite QR code"
+      aria-label="QR code"
       className="mx-auto w-full max-w-72 rounded-lg bg-white"
     >
       <path d={path} fill="#000" />
@@ -29,32 +29,45 @@ function QrCode({ value }: { value: string }) {
   )
 }
 
-interface InviteDialogProps {
+interface CodeDialogProps {
   name: string
   phone: string | null
   soldierId: string
   url: string
+  message: string
+  doneMessage: string
+  // The Soldier used the code once their last sign-in is no longer this.
+  previousSignIn: string | null
   onClose: () => void
 }
 
-function InviteDialog({ name, phone, soldierId, url, onClose }: InviteDialogProps) {
-  const [accepted, setAccepted] = useState(false)
+function CodeDialog({
+  name,
+  phone,
+  soldierId,
+  url,
+  message,
+  doneMessage,
+  previousSignIn,
+  onClose,
+}: CodeDialogProps) {
+  const [used, setUsed] = useState(false)
   const [copied, setCopied] = useState(false)
 
   useEffect(() => {
-    if (accepted) return
+    if (used) return
     let active = true
     const timer = setInterval(() => {
-      isInviteAccepted(soldierId)
-        .then((yes) => active && yes && setAccepted(true))
+      getLastSignIn(soldierId)
+        .then((lastSignIn) => active && lastSignIn && lastSignIn !== previousSignIn && setUsed(true))
         // A missed check is harmless; the next one tries again.
         .catch(() => {})
-    }, ACCEPTED_POLL_MS)
+    }, SIGN_IN_POLL_MS)
     return () => {
       active = false
       clearInterval(timer)
     }
-  }, [accepted, soldierId])
+  }, [used, soldierId, previousSignIn])
 
   async function copy() {
     try {
@@ -65,23 +78,23 @@ function InviteDialog({ name, phone, soldierId, url, onClose }: InviteDialogProp
     }
   }
 
-  const smsUrl = `sms:${(phone ?? '').replace(/[^\d+]/g, '')}?&body=${encodeURIComponent(`Set up your ATLAS account: ${url}`)}`
+  const smsUrl = `sms:${(phone ?? '').replace(/[^\d+]/g, '')}?&body=${encodeURIComponent(`${message} ${url}`)}`
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center overflow-y-auto bg-black/70 p-4">
       <div
         role="dialog"
         aria-modal="true"
-        aria-labelledby="invite-dialog-title"
+        aria-labelledby="code-dialog-title"
         onKeyDown={(e) => e.key === 'Escape' && onClose()}
         className="my-auto w-full max-w-sm rounded-xl border border-line bg-panel p-5 text-center shadow-lg"
       >
-        <h2 id="invite-dialog-title" className="mb-4 font-display text-2xl font-semibold uppercase">
+        <h2 id="code-dialog-title" className="mb-4 font-display text-2xl font-semibold uppercase">
           {name}
         </h2>
-        {accepted ? (
+        {used ? (
           <p role="status" className="rounded-lg bg-good-bg p-6 text-lg font-bold text-good-ink">
-            ✓ Account set up
+            ✓ {doneMessage}
           </p>
         ) : (
           <>
@@ -108,12 +121,14 @@ function InviteDialog({ name, phone, soldierId, url, onClose }: InviteDialogProp
           onClick={onClose}
           className="mt-4 w-full rounded-md py-2.5 text-sm font-semibold text-ink-dim"
         >
-          {accepted ? 'Done' : 'Close'}
+          {used ? 'Done' : 'Close'}
         </button>
       </div>
     </div>
   )
 }
+
+const displayName = (soldier: Soldier) => `${soldier.rank} ${soldier.last_name}`
 
 interface InviteSoldierProps {
   soldier: Soldier
@@ -128,7 +143,6 @@ export function InviteSoldier({ soldier, label, onInvited }: InviteSoldierProps)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [url, setUrl] = useState<string | null>(null)
-  const name = `${soldier.rank} ${soldier.last_name}`
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -141,7 +155,7 @@ export function InviteSoldier({ soldier, label, onInvited }: InviteSoldierProps)
     setBusy(true)
     try {
       const token = await createSoldierInvite({ email: address, soldierId: soldier.id })
-      setUrl(buildInviteUrl({ token, name, email: address }))
+      setUrl(buildInviteUrl({ type: 'invite', token, name: displayName(soldier), email: address }))
     } catch (err) {
       setError(errorMessage(err, 'Failed to create invite'))
     } finally {
@@ -172,15 +186,64 @@ export function InviteSoldier({ soldier, label, onInvited }: InviteSoldierProps)
       <p className="mt-2 text-xs text-ink-muted">Check the email. It&rsquo;s what they&rsquo;ll sign in with.</p>
       {error && <p className="mt-2 text-sm text-bad-ink">{error}</p>}
       {url && (
-        <InviteDialog
-          name={name}
+        <CodeDialog
+          name={displayName(soldier)}
           phone={soldier.phone_number}
           soldierId={soldier.id}
           url={url}
+          message="Set up your ATLAS account:"
+          doneMessage="Account set up"
+          previousSignIn={null}
           onClose={() => {
             setUrl(null)
             onInvited()
           }}
+        />
+      )}
+    </>
+  )
+}
+
+export function ResetPassword({ soldier }: { soldier: Soldier }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [code, setCode] = useState<{ url: string; lastSignInAt: string } | null>(null)
+
+  async function handleReset() {
+    setError(null)
+    setBusy(true)
+    try {
+      const { token, email, lastSignInAt } = await createPasswordReset(soldier.id)
+      setCode({ url: buildInviteUrl({ type: 'recovery', token, name: displayName(soldier), email }), lastSignInAt })
+    } catch (err) {
+      setError(errorMessage(err, 'Failed to create reset code'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <p className="mb-2 text-sm text-ink-dim">Forgot their password?</p>
+      <button
+        type="button"
+        onClick={handleReset}
+        disabled={busy}
+        className="rounded-md bg-neutral-bg px-4 py-2 text-xs font-bold tracking-wide text-neutral-ink disabled:opacity-50"
+      >
+        {busy ? 'MAKING CODE...' : 'RESET PASSWORD'}
+      </button>
+      {error && <p className="mt-2 text-sm text-bad-ink">{error}</p>}
+      {code && (
+        <CodeDialog
+          name={displayName(soldier)}
+          phone={soldier.phone_number}
+          soldierId={soldier.id}
+          url={code.url}
+          message="Make a new ATLAS password:"
+          doneMessage="They're back in"
+          previousSignIn={code.lastSignInAt}
+          onClose={() => setCode(null)}
         />
       )}
     </>

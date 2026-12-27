@@ -24,6 +24,7 @@ export function Login({ onEnterApp }: { onEnterApp: () => void }) {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(() => (initialAuthError ? AUTH_LINK_ERROR_MESSAGE : null))
   const [submitting, setSubmitting] = useState(false)
+  const [forgot, setForgot] = useState(false)
   const [passkeyBusy, setPasskeyBusy] = useState(false)
   const [splashMinElapsed, setSplashMinElapsed] = useState(false)
 
@@ -66,7 +67,7 @@ export function Login({ onEnterApp }: { onEnterApp: () => void }) {
     setSubmitting(true)
     const { error } = await supabase.auth.signInWithPassword({ email, password })
     setSubmitting(false)
-    if (error) setError(error.message)
+    if (error) setError(error.code === 'invalid_credentials' ? 'Wrong email or password.' : error.message)
   }
 
   async function handlePasskey() {
@@ -136,6 +137,19 @@ export function Login({ onEnterApp }: { onEnterApp: () => void }) {
         >
           {submitting ? 'SIGNING IN...' : 'SIGN IN'}
         </button>
+        {forgot ? (
+          <p role="status" className="mt-4 rounded-lg bg-neutral-bg p-4 text-center text-base font-semibold">
+            Ask your leader for a reset code.
+          </p>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setForgot(true)}
+            className="mt-4 w-full py-2 text-center text-sm font-semibold text-ink-muted underline underline-offset-2"
+          >
+            Forgot password?
+          </button>
+        )}
       </form>
     </div>
   )

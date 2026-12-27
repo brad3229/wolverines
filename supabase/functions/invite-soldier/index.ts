@@ -40,7 +40,7 @@ Deno.serve(async (req) => {
 
     const { action, email, soldierId } = await req.json()
     // Copies of ATLAS from before invite codes send no action and expect an email.
-    if (action !== 'create' && action !== 'status') {
+    if (action !== 'create' && action !== 'status' && action !== 'reset') {
       return new Response(JSON.stringify({ error: 'ATLAS was updated. Close it, reopen it and try again.' }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -81,9 +81,34 @@ Deno.serve(async (req) => {
     if (userError && userError.status !== 404) throw userError
 
     if (action === 'status') {
-      return new Response(JSON.stringify({ accepted: Boolean(existingUser?.user?.last_sign_in_at) }), {
+      const lastSignInAt = existingUser?.user?.last_sign_in_at ?? null
+      // `accepted` is for copies of ATLAS from before password resets.
+      return new Response(JSON.stringify({ lastSignInAt, accepted: lastSignInAt !== null }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
+    }
+
+    if (action === 'reset') {
+      const user = existingUser?.user
+      if (!user?.email || !user.last_sign_in_at) {
+        return new Response(JSON.stringify({ error: 'This Soldier has no active account to reset.' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+      }
+      const { data: recovery, error: recoveryError } = await adminClient.auth.admin.generateLink({
+        type: 'recovery',
+        email: user.email,
+      })
+      if (recoveryError) throw recoveryError
+      return new Response(
+        JSON.stringify({
+          token: recovery.properties.hashed_token,
+          email: user.email,
+          lastSignInAt: user.last_sign_in_at,
+        }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+      )
     }
 
     if (existingSoldier.profile_id) {

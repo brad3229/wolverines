@@ -12,12 +12,23 @@ export async function createSoldierInvite(params: { email: string; soldierId: st
   return (data as { token: string }).token
 }
 
-export async function isInviteAccepted(soldierId: string) {
+// Returns a one-time token that lets a Soldier replace a forgotten password.
+// Their current password keeps working until they use it.
+export async function createPasswordReset(soldierId: string) {
+  const { data, error } = await supabase.functions.invoke('invite-soldier', {
+    body: { action: 'reset', soldierId },
+  })
+  if (error) throw new Error(await functionErrorMessage(error, 'Failed to create reset code'))
+  return data as { token: string; email: string; lastSignInAt: string }
+}
+
+// Null until the Soldier has set up their account.
+export async function getLastSignIn(soldierId: string) {
   const { data, error } = await supabase.functions.invoke('invite-soldier', {
     body: { action: 'status', soldierId },
   })
-  if (error) throw new Error(await functionErrorMessage(error, 'Failed to check invite'))
-  return (data as { accepted: boolean }).accepted
+  if (error) throw new Error(await functionErrorMessage(error, 'Failed to check account'))
+  return (data as { lastSignInAt: string | null }).lastSignInAt
 }
 
 export async function setUserRole(params: { profileId: string; role: UserRole }) {

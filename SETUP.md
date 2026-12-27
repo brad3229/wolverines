@@ -19,7 +19,7 @@ the auto-profile trigger, and RLS policies.
 
 ## 4. Deploy the invite-soldier edge function
 This function creates Soldier accounts and the one-time codes behind the invite
-QR codes. It uses the project's secret key server-side, so it must never run in
+and password reset QR codes. It uses the project's secret key server-side, so it must never run in
 the browser. No email is sent.
 ```
 supabase functions deploy invite-soldier
