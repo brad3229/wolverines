@@ -10,10 +10,11 @@ const REVEAL_MS = 800
 // fade out rather than leave the app stuck behind the overlay.
 const TARGET_TIMEOUT_MS = 5000
 
-// Everything below-right of a diagonal line crossing the top and left edges at
-// `p`. At 0% that's the whole screen; at 200% the line has passed the
-// bottom-right corner and nothing is left.
-const diagonalClip = (p: string) => `polygon(${p} 0%, 300% 0%, 300% 300%, 0% 300%, 0% ${p})`
+// The whole cover minus a circular hole of radius `r` around (x, y). The outer
+// box is oversized so resizing or rotating mid-animation can't expose an edge.
+const bubbleClip = (x: number, y: number, r: number) =>
+  `path(evenodd, "M -9999 -9999 H 9999 V 9999 H -9999 Z ` +
+  `M ${x - r} ${y} a ${r} ${r} 0 1 0 ${2 * r} 0 a ${r} ${r} 0 1 0 ${-2 * r} 0 Z")`
 
 // Uncropped logo, with the same five points as SideNav's crop so it can animate to it.
 const UNCROPPED = 'polygon(0% 0%, 100% 0%, 100% 20%, 100% 100%, 0% 100%)'
@@ -40,7 +41,7 @@ function findPageLogo(): { rect: DOMRect; clipPath: string } | null {
 }
 
 // Covers the first page after sign-in: the big centered logo glides onto the
-// page's own logo, then the cover wipes away diagonally from the top left.
+// page's own logo, then a bubble grows out of it to uncover the page.
 export function SignInReveal({ onDone }: { onDone: () => void }) {
   const rootRef = useRef<HTMLDivElement>(null)
   const coverRef = useRef<HTMLDivElement>(null)
@@ -84,7 +85,11 @@ export function SignInReveal({ onDone }: { onDone: () => void }) {
           ],
           { duration: MOVE_MS, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' },
         )
-        play(cover!, [{ clipPath: diagonalClip('0%') }, { clipPath: diagonalClip('200%') }], {
+        const x = to.left + to.width / 2
+        const y = to.top + to.height / 2
+        // Far enough to pass the corner farthest from the logo.
+        const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y))
+        play(cover!, [{ clipPath: bubbleClip(x, y, 0) }, { clipPath: bubbleClip(x, y, radius) }], {
           duration: REVEAL_MS,
           delay: MOVE_MS,
           easing: 'cubic-bezier(0.45, 0, 0.55, 1)',
