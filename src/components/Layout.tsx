@@ -31,7 +31,7 @@ export function Layout({
   profileLink,
   profileLinkLabel = 'View Profile',
 }: LayoutProps) {
-  const { session, soldier } = useAuth()
+  const { session, soldier, unit } = useAuth()
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
   const mainRef = useRef<HTMLElement>(null)
@@ -160,7 +160,7 @@ export function Layout({
         )}
         <div className="min-w-0 flex-1">
           <img src={`${import.meta.env.BASE_URL}atlas-wordmark-dark.png`} alt="ATLAS" data-page-logo className="h-5 w-auto" />
-          <div className="truncate text-[11px] tracking-wide text-ink-muted">A CO 1-120 IN</div>
+          <div className="truncate text-[11px] tracking-wide text-ink-muted">{unit?.name.toUpperCase()}</div>
         </div>
         <div className="flex flex-shrink-0 items-center gap-2">
           {!profileLink && <NotificationBell />}

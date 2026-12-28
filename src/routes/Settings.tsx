@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { signOut } from '../lib/pushNotifications'
 import { useAuth } from '../hooks/useAuth'
 import { AvatarUploader } from '../components/AvatarUploader'
+import { UnitSwitcher } from '../components/UnitSwitcher'
 import { registerPasskey, listPasskeys, deletePasskey, browserSupportsPasskeys } from '../lib/passkey'
 import { errorMessage } from '../lib/errors'
 import type { PasskeyListItem } from '@supabase/supabase-js'
@@ -55,6 +56,8 @@ export function Settings() {
 
   return (
     <div className="mx-auto max-w-[600px]">
+      <UnitSwitcher />
+
       {soldier && (
         <>
           <h2 className="mb-2.5 font-display text-sm font-semibold tracking-wide text-ink-dim">PROFILE PHOTO</h2>

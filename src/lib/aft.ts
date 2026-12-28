@@ -1,4 +1,6 @@
 import { supabase } from './supabaseClient'
+import { activeUnitId } from './activeUnit'
+import { omit } from './omit'
 import { flagForDate, daysUntil, type ExpirationFlag } from './expirations'
 import { toLocalDateString } from './dates'
 import type { AftRunEventType, AftResult, AftStandard, AftTest } from '../types/database'
@@ -39,10 +41,17 @@ export function aftFlag(lastTestDate: string | null): { flag: ExpirationFlag; da
   return { flag: flagForDate(due, AFT_WARNING_DAYS), days: daysUntil(due) }
 }
 
+// The active unit's roster only: an admin of several units can see all their soldiers'
+// records, which follow the soldier rather than belong to a unit.
 export async function listAftTests() {
-  const { data, error } = await supabase.from('aft_tests').select('*').order('test_date', { ascending: false })
+  const { data, error } = await supabase
+    .from('aft_tests')
+    .select('*, soldiers!inner(unit_soldiers!inner(unit_id))')
+    .eq('soldiers.unit_soldiers.unit_id', activeUnitId())
+    .is('soldiers.unit_soldiers.left_at', null)
+    .order('test_date', { ascending: false })
   if (error) throw error
-  return data as AftTest[]
+  return data.map((row) => omit(row, 'soldiers')) as AftTest[]
 }
 
 // Used both from a Soldier's own read-only view and from admin's SoldierDetail

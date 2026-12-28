@@ -1,4 +1,5 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib'
+import { activeUnitName } from './activeUnit'
 import type { PDFFont, PDFForm, PDFPage } from 'pdf-lib'
 import { GEAR_CATEGORY_LABEL } from './gearRequests'
 import { SUTA_REQUEST_TYPE_LABEL, SUTA_DUTY_LOCATION_ADDRESS } from './sutaRequests'
@@ -212,7 +213,7 @@ export async function fillAftScorecard(soldier: Soldier, test: AftTest): Promise
   const form = pdf.getForm()
 
   form.getTextField(aftField('Name')).setText(lastFirstMi(soldier))
-  form.getTextField(aftField('Unit_Location')).setText('A CO 1-120 IN')
+  form.getTextField(aftField('Unit_Location')).setText(activeUnitName().toUpperCase())
   if (soldier.sex === 'male') form.getCheckBox(aftField('Male')).check()
   if (soldier.sex === 'female') form.getCheckBox(aftField('Female')).check()
 

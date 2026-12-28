@@ -1,10 +1,15 @@
 import { supabase } from './supabaseClient'
+import { activeUnitId } from './activeUnit'
 import { currentMonthLocalDateString } from './dates'
 import type { ReadinessSnapshot } from '../types/database'
 import type { ReadinessSummary } from './readiness'
 
 export async function listReadinessSnapshots() {
-  const { data, error } = await supabase.from('readiness_snapshots').select('*').order('month', { ascending: true })
+  const { data, error } = await supabase
+    .from('readiness_snapshots')
+    .select('*')
+    .eq('unit_id', activeUnitId())
+    .order('month', { ascending: true })
   if (error) throw error
   return data as ReadinessSnapshot[]
 }
@@ -17,6 +22,7 @@ export async function listReadinessSnapshots() {
 export async function upsertCurrentMonthSnapshot(summary: ReadinessSummary) {
   const { error } = await supabase.from('readiness_snapshots').upsert(
     {
+      unit_id: activeUnitId(),
       month: currentMonthLocalDateString(),
       deployable_pct: summary.pct,
       go_count: summary.goCount,
@@ -25,7 +31,7 @@ export async function upsertCurrentMonthSnapshot(summary: ReadinessSummary) {
       total_count: summary.total,
       updated_at: new Date().toISOString(),
     },
-    { onConflict: 'month' },
+    { onConflict: 'unit_id,month' },
   )
   if (error) throw error
 }

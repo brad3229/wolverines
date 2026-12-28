@@ -1,4 +1,5 @@
 import { supabase } from './supabaseClient'
+import { activeUnitId } from './activeUnit'
 import type { GearRequest, GearRequestCategory } from '../types/database'
 
 export const GEAR_CATEGORY_LABEL: Record<GearRequestCategory, string> = {
@@ -13,6 +14,7 @@ export async function listGearRequests() {
   const { data, error } = await supabase
     .from('gear_requests')
     .select('*')
+    .eq('unit_id', activeUnitId())
     .order('reported_at', { ascending: false })
   if (error) throw error
   return data as GearRequest[]
@@ -23,6 +25,7 @@ export async function listOwnGearRequests(soldierId: string) {
     .from('gear_requests')
     .select('*')
     .eq('soldier_id', soldierId)
+    .eq('unit_id', activeUnitId())
     .order('reported_at', { ascending: false })
   if (error) throw error
   return data as GearRequest[]
@@ -32,6 +35,7 @@ export async function submitGearRequest(params: { soldierId: string; category: G
   const { data, error } = await supabase
     .from('gear_requests')
     .insert({
+      unit_id: activeUnitId(),
       soldier_id: params.soldierId,
       category: params.category,
       description: params.description,

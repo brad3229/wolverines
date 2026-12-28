@@ -1,8 +1,13 @@
 import { supabase } from './supabaseClient'
+import { activeUnitId } from './activeUnit'
 import type { Counseling, CounselingType } from '../types/database'
 
 export async function listCounselings() {
-  const { data, error } = await supabase.from('counselings').select('*').order('session_date', { ascending: false })
+  const { data, error } = await supabase
+    .from('counselings')
+    .select('*')
+    .eq('unit_id', activeUnitId())
+    .order('session_date', { ascending: false })
   if (error) throw error
   return data as Counseling[]
 }
@@ -15,6 +20,7 @@ export async function listCounselingsForSoldier(soldierId: string) {
     .from('counselings')
     .select('*')
     .eq('soldier_id', soldierId)
+    .eq('unit_id', activeUnitId())
     .order('session_date', { ascending: false })
   if (error) throw error
   return data as Counseling[]
@@ -53,7 +59,7 @@ function toPayload(input: CounselingInput) {
 export async function createCounseling(input: CounselingInput, createdBy: string) {
   const { data, error } = await supabase
     .from('counselings')
-    .insert({ ...toPayload(input), created_by: createdBy })
+    .insert({ ...toPayload(input), created_by: createdBy, unit_id: activeUnitId() })
     .select()
     .single()
   if (error) throw error

@@ -9,11 +9,16 @@ import { countPendingTaskVerifications } from '../lib/tasks'
 import { listUnreadNotifications } from '../lib/notifications'
 import { getOwnSoldierRecord } from '../lib/soldiers'
 import { jwtAmrMethods } from '../lib/jwt'
+import { listMyUnits, pickActiveUnit, setActiveUnit, type MyUnit } from '../lib/activeUnit'
 import type { UserRole, Notification, Soldier } from '../types/database'
 
 interface AuthState {
   session: Session | null
+  // Admin or Soldier in `unit`, the unit being worked in. Null when signed out or
+  // in no unit at all.
   role: UserRole | null
+  units: MyUnit[]
+  unit: MyUnit | null
   soldier: Soldier | null
   refreshSoldier: () => void
   loading: boolean
@@ -38,6 +43,8 @@ interface AuthState {
 export const AuthContext = createContext<AuthState>({
   session: null,
   role: null,
+  units: [],
+  unit: null,
   soldier: null,
   refreshSoldier: () => {},
   loading: true,
@@ -66,6 +73,8 @@ export function useAuthState(): AuthState {
   // actually happened yet, so a refresh doesn't briefly bounce a real session to /login.
   const [sessionChecked, setSessionChecked] = useState(false)
   const [role, setRole] = useState<UserRole | null>(null)
+  const [units, setUnits] = useState<MyUnit[]>([])
+  const [unit, setUnit] = useState<MyUnit | null>(null)
   const [soldier, setSoldier] = useState<Soldier | null>(null)
   const [loading, setLoading] = useState(true)
   const [needsMfaChallenge, setNeedsMfaChallenge] = useState(false)
@@ -104,6 +113,9 @@ export function useAuthState(): AuthState {
     if (!sessionChecked) return
 
     if (!session) {
+      setActiveUnit(null)
+      setUnits([])
+      setUnit(null)
       setRole(null)
       setLoading(false)
       return
@@ -118,25 +130,35 @@ export function useAuthState(): AuthState {
     // stayed null with no error shown anywhere, leaving the user stuck
     // looking at the login form with zero indication anything went wrong.
     // A couple of quick retries absorb a one-off blip before giving up.
-    function fetchRole() {
-      supabase
-        .from('profiles')
-        .select('role')
-        .eq('id', session!.user.id)
-        .single()
-        .then(({ data, error }) => {
+    //
+    // Role is per unit: admin of the unit being worked in, otherwise Soldier.
+    function fetchUnits() {
+      listMyUnits()
+        .then((myUnits) => {
           if (!active) return
-          if (error && attempt < 2) {
+          const unit = pickActiveUnit(myUnits)
+          setActiveUnit(unit)
+          setUnits(myUnits)
+          setUnit(unit)
+          setRole(unit ? (unit.is_admin ? 'admin' : 'soldier') : null)
+          setLoading(false)
+        })
+        .catch(() => {
+          if (!active) return
+          if (attempt < 2) {
             attempt += 1
-            setTimeout(fetchRole, 500)
+            setTimeout(fetchUnits, 500)
             return
           }
-          setRole(error ? null : (data?.role ?? null))
+          setActiveUnit(null)
+          setUnits([])
+          setUnit(null)
+          setRole(null)
           setLoading(false)
         })
     }
 
-    fetchRole()
+    fetchUnits()
 
     return () => {
       active = false
@@ -171,6 +193,7 @@ export function useAuthState(): AuthState {
   // device possession with a biometric/PIN in one ceremony, so it satisfies the
   // admin security bar without a separate TOTP step.
   const refreshMfaStatus = useCallback(() => setMfaRefreshTrigger((n) => n + 1), [])
+  const isAdminAnywhere = units.some((u) => u.is_admin)
 
   useEffect(() => {
     let active = true
@@ -202,12 +225,13 @@ export function useAuthState(): AuthState {
       } else {
         setNeedsMfaChallenge(false)
         setMfaFactorId(null)
-        setNeedsMfaEnrollment(role === 'admin' && data.currentLevel === 'aal1' && data.nextLevel === 'aal1')
+        // Admin of any unit, not only the one being worked in.
+        setNeedsMfaEnrollment(isAdminAnywhere && data.currentLevel === 'aal1' && data.nextLevel === 'aal1')
       }
     }).catch(() => {})
 
     return () => { active = false }
-  }, [session, role, mfaRefreshTrigger])
+  }, [session, isAdminAnywhere, mfaRefreshTrigger])
 
   const refreshPendingCounts = useCallback(() => {
     if (role !== 'admin') {
@@ -258,6 +282,8 @@ export function useAuthState(): AuthState {
   return {
     session,
     role,
+    units,
+    unit,
     soldier,
     refreshSoldier,
     loading,

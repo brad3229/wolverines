@@ -7,6 +7,7 @@ import { errorMessage } from '../lib/errors'
 import { initialAuthError } from '../lib/authFlow'
 import { IconPasskey } from '../components/icons'
 import { SplashLogo } from '../components/SignInReveal'
+import { signOut } from '../lib/pushNotifications'
 
 // Minimum time the splash holds -- before handing off to the sign-in form, and
 // again after signing in -- so the logo animation always gets to play out even
@@ -59,6 +60,33 @@ export function Login({ onEnterApp }: { onEnterApp: () => void }) {
 
   if (session && role) {
     return <Navigate to={role === 'admin' ? '/admin/dashboard' : '/soldier/dashboard'} replace />
+  }
+
+  // Signed in, but on no unit's roster and no unit's admin (or the lookup failed).
+  if (session) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-surface px-4 py-10">
+        <div className="w-full max-w-sm rounded-xl border border-line bg-panel p-8 text-center">
+          <img src={`${import.meta.env.BASE_URL}atlas-wordmark-dark.png`} alt="ATLAS" className="mx-auto mb-6 h-9 w-auto" />
+          <p className="mb-2 text-base font-semibold text-ink">You&rsquo;re not in a unit yet.</p>
+          <p className="mb-6 text-sm text-ink-muted">Ask your unit&rsquo;s admin to add you, then try again.</p>
+          <div className="flex justify-center gap-2">
+            <button
+              onClick={() => window.location.reload()}
+              className="rounded-md bg-accent px-4 py-2 text-xs font-bold tracking-wide text-accent-ink"
+            >
+              TRY AGAIN
+            </button>
+            <button
+              onClick={() => signOut()}
+              className="rounded-md bg-neutral-bg px-4 py-2 text-xs font-bold tracking-wide text-neutral-ink"
+            >
+              SIGN OUT
+            </button>
+          </div>
+        </div>
+      </div>
+    )
   }
 
   async function handleSubmit(e: React.FormEvent) {

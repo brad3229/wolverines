@@ -1,10 +1,12 @@
 import { supabase } from './supabaseClient'
+import { activeUnitId } from './activeUnit'
 import type { PayIssue, PayIssueCategory } from '../types/database'
 
 export async function listPayIssues() {
   const { data, error } = await supabase
     .from('pay_issues')
     .select('*')
+    .eq('unit_id', activeUnitId())
     .order('reported_at', { ascending: false })
   if (error) throw error
   return data as PayIssue[]
@@ -15,6 +17,7 @@ export async function listOwnPayIssues(soldierId: string) {
     .from('pay_issues')
     .select('*')
     .eq('soldier_id', soldierId)
+    .eq('unit_id', activeUnitId())
     .order('reported_at', { ascending: false })
   if (error) throw error
   return data as PayIssue[]
@@ -24,6 +27,7 @@ export async function submitPayIssue(params: { soldierId: string; category: PayI
   const { data, error } = await supabase
     .from('pay_issues')
     .insert({
+      unit_id: activeUnitId(),
       soldier_id: params.soldierId,
       category: params.category,
       description: params.description,

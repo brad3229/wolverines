@@ -1,8 +1,13 @@
 import { supabase } from './supabaseClient'
+import { activeUnitId } from './activeUnit'
 import type { TaskList, TaskItem, SoldierTaskCompletion } from '../types/database'
 
 export async function listTaskLists() {
-  const { data, error } = await supabase.from('task_lists').select('*').order('created_at', { ascending: false })
+  const { data, error } = await supabase
+    .from('task_lists')
+    .select('*')
+    .eq('unit_id', activeUnitId())
+    .order('created_at', { ascending: false })
   if (error) throw error
   return data as TaskList[]
 }
@@ -11,7 +16,7 @@ export async function listTaskLists() {
 // any list they've been individually/group-assigned to via task_list_assignments.
 export async function listActiveTaskLists(soldierId: string) {
   const [{ data: lists, error: listsError }, { data: assignments, error: assignmentsError }] = await Promise.all([
-    supabase.from('task_lists').select('*').eq('active', true).order('created_at', { ascending: false }),
+    supabase.from('task_lists').select('*').eq('unit_id', activeUnitId()).eq('active', true).order('created_at', { ascending: false }),
     supabase.from('task_list_assignments').select('task_list_id').eq('soldier_id', soldierId),
   ])
   if (listsError) throw listsError
@@ -36,6 +41,7 @@ export async function createTaskList(params: {
   const { data, error } = await supabase
     .from('task_lists')
     .insert({
+      unit_id: activeUnitId(),
       name: params.name,
       description: params.description,
       created_by: params.createdBy,
@@ -161,7 +167,11 @@ export async function listCompletionsForList(taskListId: string) {
 }
 
 export async function listOwnCompletions(soldierId: string) {
-  const { data, error } = await supabase.from('soldier_task_completions').select('*').eq('soldier_id', soldierId)
+  const { data, error } = await supabase
+    .from('soldier_task_completions')
+    .select('*')
+    .eq('soldier_id', soldierId)
+    .eq('unit_id', activeUnitId())
   if (error) throw error
   return data as SoldierTaskCompletion[]
 }
@@ -288,6 +298,7 @@ export async function countPendingTaskVerifications() {
   const { count, error } = await supabase
     .from('soldier_task_completions')
     .select('*', { count: 'exact', head: true })
+    .eq('unit_id', activeUnitId())
     .eq('status', 'self_reported')
   if (error) throw error
   return count ?? 0

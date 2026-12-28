@@ -1,4 +1,5 @@
 import { supabase } from './supabaseClient'
+import { activeUnitId } from './activeUnit'
 import { listDrillEvents } from './drillEvents'
 import { todayLocalDateString } from './dates'
 import type { Attendance, AttendanceStatus, DrillEvent } from '../types/database'
@@ -17,6 +18,7 @@ export async function listAttendanceForSoldier(soldierId: string) {
     .from('attendance')
     .select('*')
     .eq('soldier_id', soldierId)
+    .eq('unit_id', activeUnitId())
     .order('marked_at', { ascending: false })
   if (error) throw error
   return data as Attendance[]

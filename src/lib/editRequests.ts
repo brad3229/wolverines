@@ -1,4 +1,5 @@
 import { supabase } from './supabaseClient'
+import { activeUnitId } from './activeUnit'
 import { formatPhoneNumber } from './phone'
 import type { EditRequest, Soldier } from '../types/database'
 
@@ -24,6 +25,7 @@ export async function listEditRequests() {
   const { data, error } = await supabase
     .from('edit_requests')
     .select('*')
+    .eq('unit_id', activeUnitId())
     .order('requested_at', { ascending: false })
   if (error) throw error
   return data as EditRequest[]
@@ -34,6 +36,7 @@ export async function listOwnEditRequests(soldierId: string) {
     .from('edit_requests')
     .select('*')
     .eq('soldier_id', soldierId)
+    .eq('unit_id', activeUnitId())
     .order('requested_at', { ascending: false })
   if (error) throw error
   return data as EditRequest[]
@@ -48,6 +51,7 @@ export async function submitEditRequest(params: {
   const { data, error } = await supabase
     .from('edit_requests')
     .insert({
+      unit_id: activeUnitId(),
       soldier_id: params.soldierId,
       field_name: params.fieldName,
       old_value: params.oldValue,

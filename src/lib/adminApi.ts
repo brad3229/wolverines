@@ -1,5 +1,6 @@
 import { supabase } from './supabaseClient'
 import { functionErrorMessage } from './errors'
+import { activeUnitId } from './activeUnit'
 import type { UserRole } from '../types/database'
 
 // Creates (or replaces) a Soldier's pending account and returns the one-time
@@ -31,9 +32,10 @@ export async function getLastSignIn(soldierId: string) {
   return (data as { lastSignInAt: string | null }).lastSignInAt
 }
 
+// Admin of the active unit only.
 export async function setUserRole(params: { profileId: string; role: UserRole }) {
   const { data, error } = await supabase.functions.invoke('set-user-role', {
-    body: { profileId: params.profileId, role: params.role },
+    body: { profileId: params.profileId, role: params.role, unitId: activeUnitId() },
   })
   if (error) throw new Error(await functionErrorMessage(error, 'Failed to update role'))
   return data as { profileId: string; role: UserRole }

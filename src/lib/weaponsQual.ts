@@ -1,4 +1,6 @@
 import { supabase } from './supabaseClient'
+import { activeUnitId } from './activeUnit'
+import { omit } from './omit'
 import { flagForDate, daysUntil, type ExpirationFlag } from './expirations'
 import { toLocalDateString } from './dates'
 import type { WeaponsQualification, WeaponsQualRating, WeaponsQualTableType } from '../types/database'
@@ -43,13 +45,17 @@ export function weaponsQualFlag(lastQualDate: string | null): { flag: Expiration
   return { flag: flagForDate(due, WEAPONS_QUAL_WARNING_DAYS), days: daysUntil(due) }
 }
 
+// The active unit's roster only: an admin of several units can see all their soldiers'
+// records, which follow the soldier rather than belong to a unit.
 export async function listWeaponsQualifications() {
   const { data, error } = await supabase
     .from('weapons_qualifications')
-    .select('*')
+    .select('*, soldiers!inner(unit_soldiers!inner(unit_id))')
+    .eq('soldiers.unit_soldiers.unit_id', activeUnitId())
+    .is('soldiers.unit_soldiers.left_at', null)
     .order('qual_date', { ascending: false })
   if (error) throw error
-  return data as WeaponsQualification[]
+  return data.map((row) => omit(row, 'soldiers')) as WeaponsQualification[]
 }
 
 // Used both from a Soldier's own read-only view and from admin's SoldierDetail

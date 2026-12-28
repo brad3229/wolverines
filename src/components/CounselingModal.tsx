@@ -4,6 +4,7 @@ import { todayLocalDateString } from '../lib/dates'
 import type { CounselingInput } from '../lib/counselings'
 import { errorMessage } from '../lib/errors'
 import { useAuth } from '../hooks/useAuth'
+import { activeUnitName } from '../lib/activeUnit'
 import type { Counseling, CounselingType, Soldier } from '../types/database'
 
 interface CounselingFormValues {
@@ -24,8 +25,8 @@ export const COUNSELING_TYPE_LABEL: Record<CounselingType, string> = {
 // a type in the UI just copies its script into the record; the PDF fill
 // (fillCounseling in pdfForms.ts) draws whatever ends up stored there and
 // has no notion of "type" itself.
+// keyPoints may say {unit}, filled in with the active unit's name.
 interface CounselingScript {
-  organization: string
   purpose: string
   keyPoints: string
   planOfAction: string
@@ -34,14 +35,13 @@ interface CounselingScript {
 
 const COUNSELING_SCRIPTS: Record<CounselingType, CounselingScript> = {
   initial: {
-    organization: 'A CO 1-120 IN',
     purpose:
       'The purpose of this counseling is to formally welcome you to the unit, outline your basic roles and responsibilities as a Soldier, and clearly define my standards, expectations, and goals for your performance, conduct, and professional development.',
     // Joined without blank lines between points -- the PDF's Key Points box
     // can't fit this much text at a readable size with extra spacing
     // between all 19 points.
     keyPoints: [
-      'Role and Scope: Your primary duty is to perform as an 11B Infantryman within A Co 1-120 IN. You are expected to learn, master, and perform your duties to standard with minimal supervision once trained.',
+      'Role and Scope: Your primary duty is to perform as an 11B Infantryman within {unit}. You are expected to learn, master, and perform your duties to standard with minimal supervision once trained.',
       'Mission First: You are expected to support the unit’s mission at all times. This means maintaining 100% qualification in your primary duties and completing all assigned tasks to the best of your ability.',
       'Ancillary Training: You are responsible for monitoring and maintaining your individual readiness, including Army Learning Management System (ALMS) courses, Medical Readiness (MEDPROS), and additional duty training requirements.',
       'The "15 Minutes Prior" Rule: Timeliness is non-negotiable in the Army. The standard is to be formed, inspected, and ready to go 10 minutes prior to any scheduled formation or "time hack." If the formation is at 0630, you should be present at 0620.',
@@ -78,7 +78,6 @@ const COUNSELING_SCRIPTS: Record<CounselingType, CounselingScript> = {
     ].join('\n'),
   },
   late: {
-    organization: 'A CO 1-120 IN',
     purpose:
       'The purpose of this counseling is to address your recent failure to report to formation/duty at the prescribed time. Timeliness and accountability are non-negotiable standards for every Soldier, and this session ensures you understand the standard, the impact of your actions, and the corrective actions required going forward.',
     keyPoints: [
@@ -146,14 +145,15 @@ export function CounselingModal({ soldier, existing, onClose, onSaved }: Counsel
     setSubmitting(true)
     setError(null)
     const script = COUNSELING_SCRIPTS[form.counseling_type]
+    const unitName = activeUnitName()
     const input: CounselingInput = {
       soldierId: soldier.id,
       sessionDate: form.session_date,
       counselingType: form.counseling_type,
-      organization: script.organization,
+      organization: unitName.toUpperCase(),
       counselorName: form.counselor_name,
       purpose: script.purpose,
-      keyPoints: script.keyPoints,
+      keyPoints: script.keyPoints.split('{unit}').join(unitName),
       planOfAction: script.planOfAction,
       leaderResponsibilities: script.leaderResponsibilities,
       // Both of these are the Soldier's own words, not the counselor's --

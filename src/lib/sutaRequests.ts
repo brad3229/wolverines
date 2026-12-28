@@ -1,4 +1,5 @@
 import { supabase } from './supabaseClient'
+import { activeUnitId } from './activeUnit'
 import { formatDate } from './dates'
 import type { SutaRequest, SutaRequestType, SutaDutyLocation } from '../types/database'
 
@@ -65,6 +66,7 @@ export async function listSutaRequests() {
   const { data, error } = await supabase
     .from('suta_requests')
     .select('*')
+    .eq('unit_id', activeUnitId())
     .order('requested_at', { ascending: false })
   if (error) throw error
   return data as SutaRequest[]
@@ -75,6 +77,7 @@ export async function listOwnSutaRequests(soldierId: string) {
     .from('suta_requests')
     .select('*')
     .eq('soldier_id', soldierId)
+    .eq('unit_id', activeUnitId())
     .order('requested_at', { ascending: false })
   if (error) throw error
   return data as SutaRequest[]

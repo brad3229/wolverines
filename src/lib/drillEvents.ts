@@ -1,5 +1,6 @@
 import { supabase } from './supabaseClient'
 import { formatDate, todayLocalDateString } from './dates'
+import { activeUnitId } from './activeUnit'
 import type { DrillEvent, DrillEventType } from '../types/database'
 
 export const EVENT_TYPE_LABEL: Record<DrillEventType, string> = {
@@ -17,6 +18,7 @@ export async function listDrillEvents() {
   const { data, error } = await supabase
     .from('drill_events')
     .select('*')
+    .eq('unit_id', activeUnitId())
     .order('event_date', { ascending: true })
   if (error) throw error
   return data as DrillEvent[]
@@ -29,7 +31,7 @@ export async function getDrillEvent(id: string) {
 }
 
 export async function createDrillEvent(event: Partial<DrillEvent>) {
-  const { data, error } = await supabase.from('drill_events').insert(event).select().single()
+  const { data, error } = await supabase.from('drill_events').insert({ ...event, unit_id: activeUnitId() }).select().single()
   if (error) throw error
   return data as DrillEvent
 }

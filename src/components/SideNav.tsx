@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
+import { useAuth } from '../hooks/useAuth'
 
 export interface NavItem {
   to: string
@@ -156,6 +157,7 @@ export function NavAvatar({ profile, className = '' }: { profile: NavProfile; cl
 }
 
 export function SideNav({ items, profile }: { items: NavItem[]; profile: NavProfile }) {
+  const { unit } = useAuth()
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const [hint, setHint] = useState<{ item: NavItem; top: number } | null>(null)
 
@@ -201,7 +203,7 @@ export function SideNav({ items, profile }: { items: NavItem[]; profile: NavProf
               collapsed ? 'h-0 opacity-0' : 'h-[15px] opacity-100'
             }`}
           >
-            A CO 1-120 IN
+            {unit?.name.toUpperCase()}
           </div>
         </div>
 
