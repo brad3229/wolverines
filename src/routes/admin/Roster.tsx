@@ -23,6 +23,7 @@ import { formatDate } from '../../lib/dates'
 import { formatPhoneNumber } from '../../lib/phone'
 import { errorMessage } from '../../lib/errors'
 import { LoadingScreen } from '../../components/LoadingScreen'
+import { RedeemTransferCode } from '../../components/RedeemTransferCode'
 import { SoldierAvatar } from '../../components/SoldierAvatar'
 import { IconPhone, IconCheck, IconGripVertical, IconBan } from '../../components/icons'
 import type { Platoon, Soldier } from '../../types/database'
@@ -344,6 +345,7 @@ export function Roster() {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [showAddForm, setShowAddForm] = useState(false)
+  const [showTransferForm, setShowTransferForm] = useState(false)
   const [showInactive, setShowInactive] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [activeSoldier, setActiveSoldier] = useState<Soldier | null>(null)
@@ -471,13 +473,37 @@ export function Roster() {
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 sm:mb-5">
         <p className="text-sm font-semibold text-ink-dim">{filtered.length} soldiers assigned</p>
-        <button
-          onClick={() => setShowAddForm((v) => !v)}
-          className="flex-shrink-0 rounded-md bg-accent px-4 py-2 text-xs font-bold tracking-wide text-accent-ink"
-        >
-          {showAddForm ? 'CANCEL' : '+ ADD SOLDIER'}
-        </button>
+        <div className="flex flex-shrink-0 gap-2">
+          <button
+            onClick={() => {
+              setShowTransferForm((v) => !v)
+              setShowAddForm(false)
+            }}
+            className="rounded-md bg-neutral-bg px-4 py-2 text-xs font-bold tracking-wide text-neutral-ink"
+          >
+            {showTransferForm ? 'CANCEL' : 'TRANSFER IN'}
+          </button>
+          <button
+            onClick={() => {
+              setShowAddForm((v) => !v)
+              setShowTransferForm(false)
+            }}
+            className="rounded-md bg-accent px-4 py-2 text-xs font-bold tracking-wide text-accent-ink"
+          >
+            {showAddForm ? 'CANCEL' : '+ ADD SOLDIER'}
+          </button>
+        </div>
       </div>
+
+      {showTransferForm && (
+        <RedeemTransferCode
+          onCancel={() => setShowTransferForm(false)}
+          onAdded={() => {
+            setShowTransferForm(false)
+            refresh()
+          }}
+        />
+      )}
 
       {showAddForm && (
         <div className="mb-6 rounded-xl border border-line bg-panel p-4 sm:p-6">
@@ -682,7 +708,14 @@ export function Roster() {
       >
         {panelId && (
           <div className="p-6 sm:p-8">
-            <SoldierDetail panelId={panelId} onClose={() => setPanelId(null)} />
+            <SoldierDetail
+              panelId={panelId}
+              onClose={() => setPanelId(null)}
+              onRemoved={() => {
+                setPanelId(null)
+                refresh()
+              }}
+            />
           </div>
         )}
       </div>

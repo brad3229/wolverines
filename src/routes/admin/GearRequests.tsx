@@ -8,6 +8,7 @@ import {
   GEAR_CATEGORY_LABEL as CATEGORY_LABEL,
 } from '../../lib/gearRequests'
 import { useAuth } from '../../hooks/useAuth'
+import { useFormerSoldierLabel } from '../../hooks/useFormerSoldierLabel'
 import { errorMessage } from '../../lib/errors'
 import { notify } from '../../lib/notifications'
 import { LoadingScreen } from '../../components/LoadingScreen'
@@ -16,6 +17,7 @@ import type { GearRequest, Soldier } from '../../types/database'
 
 export function GearRequests() {
   const { session, refreshPendingCounts } = useAuth()
+  const formerLabel = useFormerSoldierLabel()
   const [requests, setRequests] = useState<GearRequest[]>([])
   const [soldiers, setSoldiers] = useState<Soldier[]>([])
   const [resolveDrafts, setResolveDrafts] = useState<Record<string, string>>({})
@@ -43,7 +45,7 @@ export function GearRequests() {
   const soldierFor = (id: string) => soldiers.find((s) => s.id === id) ?? null
   const soldierLabel = (id: string) => {
     const s = soldierFor(id)
-    return s ? `${s.rank} ${s.last_name}, ${s.first_name}` : 'Unknown Soldier'
+    return s ? `${s.rank} ${s.last_name}, ${s.first_name}` : (formerLabel(id) ?? 'Unknown Soldier')
   }
 
   async function handleStart(request: GearRequest) {

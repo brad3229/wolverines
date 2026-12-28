@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { listSoldiers } from '../../lib/soldiers'
 import { listPayIssues, markPayIssueInProgress, resolvePayIssue } from '../../lib/payIssues'
 import { useAuth } from '../../hooks/useAuth'
+import { useFormerSoldierLabel } from '../../hooks/useFormerSoldierLabel'
 import { errorMessage } from '../../lib/errors'
 import { notify } from '../../lib/notifications'
 import { LoadingScreen } from '../../components/LoadingScreen'
@@ -19,6 +20,7 @@ const CATEGORY_LABEL: Record<PayIssueCategory, string> = {
 
 export function PayIssues() {
   const { session, refreshPendingCounts } = useAuth()
+  const formerLabel = useFormerSoldierLabel()
   const [issues, setIssues] = useState<PayIssue[]>([])
   const [soldiers, setSoldiers] = useState<Soldier[]>([])
   const [resolveDrafts, setResolveDrafts] = useState<Record<string, string>>({})
@@ -45,7 +47,7 @@ export function PayIssues() {
   const soldierFor = (id: string) => soldiers.find((s) => s.id === id) ?? null
   const soldierLabel = (id: string) => {
     const s = soldierFor(id)
-    return s ? `${s.rank} ${s.last_name}, ${s.first_name}` : 'Unknown Soldier'
+    return s ? `${s.rank} ${s.last_name}, ${s.first_name}` : (formerLabel(id) ?? 'Unknown Soldier')
   }
 
   async function handleStart(issue: PayIssue) {

@@ -10,6 +10,7 @@ import { listUnreadNotifications } from '../lib/notifications'
 import { getOwnSoldierRecord } from '../lib/soldiers'
 import { jwtAmrMethods } from '../lib/jwt'
 import { listMyUnits, pickActiveUnit, setActiveUnit, type MyUnit } from '../lib/activeUnit'
+import { isSuperAdmin } from '../lib/units'
 import type { UserRole, Notification, Soldier } from '../types/database'
 
 interface AuthState {
@@ -19,6 +20,8 @@ interface AuthState {
   role: UserRole | null
   units: MyUnit[]
   unit: MyUnit | null
+  // Can manage units (the Units page). Says nothing about access inside any unit.
+  isSuperAdmin: boolean
   soldier: Soldier | null
   refreshSoldier: () => void
   loading: boolean
@@ -45,6 +48,7 @@ export const AuthContext = createContext<AuthState>({
   role: null,
   units: [],
   unit: null,
+  isSuperAdmin: false,
   soldier: null,
   refreshSoldier: () => {},
   loading: true,
@@ -75,6 +79,7 @@ export function useAuthState(): AuthState {
   const [role, setRole] = useState<UserRole | null>(null)
   const [units, setUnits] = useState<MyUnit[]>([])
   const [unit, setUnit] = useState<MyUnit | null>(null)
+  const [superAdmin, setSuperAdmin] = useState(false)
   const [soldier, setSoldier] = useState<Soldier | null>(null)
   const [loading, setLoading] = useState(true)
   const [needsMfaChallenge, setNeedsMfaChallenge] = useState(false)
@@ -164,6 +169,20 @@ export function useAuthState(): AuthState {
       active = false
     }
   }, [session, sessionChecked])
+
+  useEffect(() => {
+    if (!session) {
+      setSuperAdmin(false)
+      return
+    }
+    let active = true
+    isSuperAdmin(session.user.id)
+      .then((value) => active && setSuperAdmin(value))
+      .catch(() => active && setSuperAdmin(false))
+    return () => {
+      active = false
+    }
+  }, [session])
 
   // Lives here (not per-page) so the mobile profile banner in Layout has a name/rank to
   // show without re-fetching on every route change -- Layout remounts per <Route>. Silently
@@ -284,6 +303,7 @@ export function useAuthState(): AuthState {
     role,
     units,
     unit,
+    isSuperAdmin: superAdmin,
     soldier,
     refreshSoldier,
     loading,

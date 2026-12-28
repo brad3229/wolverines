@@ -11,6 +11,7 @@ import {
   SUTA_DUTY_LOCATION_LABEL,
 } from '../../lib/sutaRequests'
 import { useAuth } from '../../hooks/useAuth'
+import { useFormerSoldierLabel } from '../../hooks/useFormerSoldierLabel'
 import { errorMessage } from '../../lib/errors'
 import { notify } from '../../lib/notifications'
 import { LoadingScreen } from '../../components/LoadingScreen'
@@ -20,6 +21,7 @@ import type { DrillEvent, Soldier, SutaRequest } from '../../types/database'
 
 export function Suta() {
   const { session, refreshPendingCounts } = useAuth()
+  const formerLabel = useFormerSoldierLabel()
   const [requests, setRequests] = useState<SutaRequest[]>([])
   const [soldiers, setSoldiers] = useState<Soldier[]>([])
   const [events, setEvents] = useState<DrillEvent[]>([])
@@ -49,7 +51,7 @@ export function Suta() {
   const soldierFor = (id: string) => soldiers.find((s) => s.id === id) ?? null
   const soldierLabel = (id: string) => {
     const s = soldierFor(id)
-    return s ? `${s.rank} ${s.last_name}, ${s.first_name}` : 'Unknown Soldier'
+    return s ? `${s.rank} ${s.last_name}, ${s.first_name}` : (formerLabel(id) ?? 'Unknown Soldier')
   }
   const eventLabel = (id: string) => {
     const e = events.find((e) => e.id === id)

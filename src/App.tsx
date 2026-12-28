@@ -50,6 +50,7 @@ const AdminNcoer = lazy(() => import('./routes/admin/Ncoer').then((m) => ({ defa
 const AdminReadiness = lazy(() => import('./routes/admin/Readiness').then((m) => ({ default: m.Readiness })))
 const AdminAft = lazy(() => import('./routes/admin/Aft').then((m) => ({ default: m.Aft })))
 const Security = lazy(() => import('./routes/admin/Security').then((m) => ({ default: m.Security })))
+const Units = lazy(() => import('./routes/admin/Units').then((m) => ({ default: m.Units })))
 const AdminTaskLists = lazy(() => import('./routes/admin/TaskLists').then((m) => ({ default: m.TaskLists })))
 const AdminTaskListDetail = lazy(() =>
   import('./routes/admin/TaskListDetail').then((m) => ({ default: m.TaskListDetail })),
@@ -79,6 +80,7 @@ function buildAdminNav(
   pendingPayIssueCount: number,
   pendingTaskVerificationCount: number,
   pendingGearRequestCount: number,
+  isSuperAdmin: boolean,
 ): NavItem[] {
   return [
     {
@@ -127,6 +129,7 @@ function buildAdminNav(
     { to: '/admin/aft', label: 'AFT', icon: <IconFitness />, group: 'Requests & Readiness' },
     { to: '/admin/readiness', label: 'Readiness Matrix', shortLabel: 'Ready', icon: <IconAlertTriangle />, group: 'Requests & Readiness' },
     { to: '/admin/security', label: 'Security', shortLabel: 'Sec', icon: <IconSecurity />, group: 'System' },
+    ...(isSuperAdmin ? [{ to: '/admin/units', label: 'Units', icon: <IconRoster />, group: 'System' } satisfies NavItem] : []),
     { to: '/admin/settings', label: 'Settings', icon: <IconSettings />, group: 'System' },
   ]
 }
@@ -174,6 +177,7 @@ function App() {
     auth.pendingPayIssueCount,
     auth.pendingTaskVerificationCount,
     auth.pendingGearRequestCount,
+    auth.isSuperAdmin,
   )
 
   if (invite) return <AcceptInvite invite={invite} onDone={() => setInvite(null)} />
@@ -374,6 +378,16 @@ function App() {
               <RequireRole allow={['admin']}>
                 <Layout navItems={adminNav} mobileNav="menu">
                   <Security />
+                </Layout>
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/admin/units"
+            element={
+              <RequireRole allow={['admin']}>
+                <Layout navItems={adminNav} mobileNav="menu">
+                  {auth.isSuperAdmin ? <Units /> : <Navigate to="/admin/dashboard" replace />}
                 </Layout>
               </RequireRole>
             }

@@ -15,6 +15,7 @@ import { errorMessage } from '../../lib/errors'
 import { notify } from '../../lib/notifications'
 import { todayLocalDateString, formatMonthLabel } from '../../lib/dates'
 import { useAuth } from '../../hooks/useAuth'
+import { useFormerSoldierLabel } from '../../hooks/useFormerSoldierLabel'
 import { DrillReminderPrompt } from '../../components/DrillReminders'
 import { LoadingScreen } from '../../components/LoadingScreen'
 import { IconRoster, IconCalendar, IconInbox, IconAttendance, IconAlertTriangle, IconEvaluation } from '../../components/icons'
@@ -28,6 +29,7 @@ function monthDayLabel(dateStr: string) {
 
 export function Dashboard() {
   const { session, refreshPendingCounts } = useAuth()
+  const formerLabel = useFormerSoldierLabel()
   const [soldiers, setSoldiers] = useState<Soldier[]>([])
   const [events, setEvents] = useState<DrillEvent[]>([])
   const [editRequests, setEditRequests] = useState<EditRequest[]>([])
@@ -130,7 +132,7 @@ export function Dashboard() {
   const ncoerDueCount = expiringSoldiers.filter((s) => s.ncoerFlag !== null).length
   const soldierName = (id: string) => {
     const s = soldiers.find((s) => s.id === id)
-    return s ? `${s.rank} ${s.last_name}, ${s.first_name}` : 'Unknown Soldier'
+    return s ? `${s.rank} ${s.last_name}, ${s.first_name}` : (formerLabel(id) ?? 'Unknown Soldier')
   }
 
   return (
