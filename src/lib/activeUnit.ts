@@ -42,6 +42,37 @@ export function pickActiveUnit(units: MyUnit[]) {
   return units.find((u) => u.id === saved) ?? units[0] ?? null
 }
 
+const NOTICE_KEY = 'atlas.unitChangeNotice'
+
+// Reads and clears the message left by reloadForUnitChange.
+export function takeUnitChangeNotice() {
+  const message = sessionStorage.getItem(NOTICE_KEY)
+  sessionStorage.removeItem(NOTICE_KEY)
+  return message
+}
+
+// The open app is showing a unit the person is no longer in, or with the wrong access.
+// Reload it in the right one and say why.
+export function reloadForUnitChange(current: MyUnit, latest: MyUnit[]) {
+  const same = latest.find((u) => u.id === current.id)
+  let message: string | null = null
+  if (same) {
+    message = same.is_admin ? `You're now an admin in ${same.name}.` : `You're no longer an admin in ${same.name}.`
+  } else if (latest.length > 0) {
+    message = `You've moved to ${latest[0].name}. Your records moved with you.`
+    localStorage.setItem(STORAGE_KEY, latest[0].id)
+  }
+  if (message) sessionStorage.setItem(NOTICE_KEY, message)
+  window.location.assign(import.meta.env.BASE_URL)
+}
+
+// Whether this person was ever on a unit's roster and has since left every one.
+export async function hasLeftAUnit() {
+  const { data, error } = await supabase.from('unit_soldiers').select('id').not('left_at', 'is', null).limit(1)
+  if (error) throw error
+  return data.length > 0
+}
+
 // A full reload, so no page keeps showing the previous unit's data.
 export function switchActiveUnit(unitId: string) {
   localStorage.setItem(STORAGE_KEY, unitId)

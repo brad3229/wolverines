@@ -8,6 +8,7 @@ import { initialAuthError } from '../lib/authFlow'
 import { IconPasskey } from '../components/icons'
 import { SplashLogo } from '../components/SignInReveal'
 import { signOut } from '../lib/pushNotifications'
+import { hasLeftAUnit } from '../lib/activeUnit'
 
 // Minimum time the splash holds -- before handing off to the sign-in form, and
 // again after signing in -- so the logo animation always gets to play out even
@@ -28,6 +29,8 @@ export function Login({ onEnterApp }: { onEnterApp: () => void }) {
   const [forgot, setForgot] = useState(false)
   const [passkeyBusy, setPasskeyBusy] = useState(false)
   const [splashMinElapsed, setSplashMinElapsed] = useState(false)
+  // Signed in but in no unit: were they removed or transferred out, or never added?
+  const [leftAUnit, setLeftAUnit] = useState(false)
 
   const signedIn = session !== null
   useEffect(() => {
@@ -39,6 +42,18 @@ export function Login({ onEnterApp }: { onEnterApp: () => void }) {
   // Layout effect so the reveal overlay is up before the browser paints the
   // redirect below, with no blank frame between the splash and the overlay.
   const entering = signedIn && role !== null && !loading && splashMinElapsed
+
+  const inNoUnit = signedIn && role === null && !loading
+  useEffect(() => {
+    if (!inNoUnit) return
+    let active = true
+    hasLeftAUnit()
+      .then((left) => active && setLeftAUnit(left))
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [inNoUnit])
   useLayoutEffect(() => {
     if (entering) onEnterApp()
   }, [entering, onEnterApp])
@@ -68,8 +83,20 @@ export function Login({ onEnterApp }: { onEnterApp: () => void }) {
       <div className="flex min-h-dvh items-center justify-center bg-surface px-4 py-10">
         <div className="w-full max-w-sm rounded-xl border border-line bg-panel p-8 text-center">
           <img src={`${import.meta.env.BASE_URL}atlas-wordmark-dark.png`} alt="ATLAS" className="mx-auto mb-6 h-9 w-auto" />
-          <p className="mb-2 text-base font-semibold text-ink">You&rsquo;re not in a unit yet.</p>
-          <p className="mb-6 text-sm text-ink-muted">Ask your unit&rsquo;s admin to add you, then try again.</p>
+          {leftAUnit ? (
+            <>
+              <p className="mb-2 text-base font-semibold text-ink">You&rsquo;re no longer on a unit&rsquo;s roster in ATLAS.</p>
+              <p className="mb-6 text-sm text-ink-muted">
+                If that&rsquo;s a mistake, contact your old unit&rsquo;s admin. If you&rsquo;re joining a new unit, ask its admin to
+                add you, then try again.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="mb-2 text-base font-semibold text-ink">You&rsquo;re not in a unit yet.</p>
+              <p className="mb-6 text-sm text-ink-muted">Ask your unit&rsquo;s admin to add you, then try again.</p>
+            </>
+          )}
           <div className="flex justify-center gap-2">
             <button
               onClick={() => window.location.reload()}

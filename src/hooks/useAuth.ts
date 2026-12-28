@@ -10,7 +10,7 @@ import { countPendingTaskVerifications } from '../lib/tasks'
 import { listUnreadNotifications } from '../lib/notifications'
 import { getOwnSoldierRecord } from '../lib/soldiers'
 import { jwtAmrMethods } from '../lib/jwt'
-import { listMyUnits, pickActiveUnit, setActiveUnit, type MyUnit } from '../lib/activeUnit'
+import { listMyUnits, pickActiveUnit, reloadForUnitChange, setActiveUnit, type MyUnit } from '../lib/activeUnit'
 import { isSuperAdmin } from '../lib/units'
 import type { UserRole, Notification, Soldier } from '../types/database'
 
@@ -173,6 +173,30 @@ export function useAuthState(): AuthState {
       active = false
     }
   }, [session, sessionChecked])
+
+  // ATLAS only learns its unit when it starts, and a phone can keep it open for days.
+  // Each time it comes back on screen, check the person is still in this unit with the
+  // same access; if not (transferred, removed, promoted), reload into the right place.
+  useEffect(() => {
+    if (!session || !unit) return
+    const current = unit
+    let checking = false
+    function recheck() {
+      if (document.visibilityState !== 'visible' || checking) return
+      checking = true
+      listMyUnits()
+        .then((latest) => {
+          const same = latest.find((u) => u.id === current.id)
+          if (!same || same.is_admin !== current.is_admin) reloadForUnitChange(current, latest)
+        })
+        .catch(() => {})
+        .finally(() => {
+          checking = false
+        })
+    }
+    document.addEventListener('visibilitychange', recheck)
+    return () => document.removeEventListener('visibilitychange', recheck)
+  }, [session, unit])
 
   useEffect(() => {
     if (!session) {

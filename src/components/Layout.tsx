@@ -7,6 +7,7 @@ import { NotificationBell, NotificationListPanel, useNotificationPanel } from '.
 import { NavAvatar, NavList, SideNav } from './SideNav'
 import type { NavItem, NavProfile } from './SideNav'
 import { IconBell } from './icons'
+import { UnitChangeNotice } from './UnitChangeNotice'
 
 interface LayoutProps {
   navItems: NavItem[]
@@ -202,6 +203,7 @@ export function Layout({
             mobileNav === 'tabs' || profileLink ? 'pb-24' : ''
           }`}
         >
+          <UnitChangeNotice />
           {children}
         </main>
       </div>
