@@ -42,8 +42,24 @@ export async function listPlatoonmates() {
 
 // Adds the soldier, then puts them on the active unit's roster. If that second step
 // fails, the new soldier is deleted rather than left on no roster.
-export async function createSoldier(soldier: Partial<Soldier>) {
+export type CreateSoldierResult = { status: 'added'; soldier: Soldier } | { status: 'requested' }
+
+// Checks the DoD ID first so nobody already in ATLAS (say, from another state) gets a
+// second record. If they're already in ATLAS, nothing is created and the ATLAS admin is
+// asked to add their existing record to this unit instead.
+export async function createSoldier(soldier: Partial<Soldier>): Promise<CreateSoldierResult> {
   const unitId = activeUnitId()
+  const { data: check, error: checkError } = await supabase.rpc('check_new_soldier', {
+    p_unit_id: unitId,
+    p_dod_id: soldier.dod_id ?? '',
+    p_rank: soldier.rank ?? '',
+    p_first_name: soldier.first_name ?? '',
+    p_last_name: soldier.last_name ?? '',
+  })
+  if (checkError) throw checkError
+  if (check === 'on_roster') throw new Error('Someone with that DoD ID is already on your roster.')
+  if (check === 'requested') return { status: 'requested' }
+
   const { data, error } = await supabase.from('soldiers').insert(soldier).select().single()
   if (error) throw error
   const { error: placeError } = await supabase.rpc('place_new_soldier', { p_soldier_id: data.id, p_unit_id: unitId })
@@ -51,7 +67,7 @@ export async function createSoldier(soldier: Partial<Soldier>) {
     await supabase.from('soldiers').delete().eq('id', data.id)
     throw placeError
   }
-  return data as Soldier
+  return { status: 'added', soldier: data as Soldier }
 }
 
 export async function updateSoldier(id: string, updates: Partial<Soldier>) {

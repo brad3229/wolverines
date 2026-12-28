@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react'
 import {
+  acceptJoinRequest,
   cancelTransferAsSuperAdmin,
+  declineJoinRequest,
+  listJoinRequests,
+  type JoinRequest,
   completeTransferAsSuperAdmin,
   findSoldierByDodId,
   listAllPendingTransfers,
@@ -20,9 +24,85 @@ const inputClass =
 export function TransferOverride({ units, onChanged }: { units: UnitOverview[]; onChanged: () => void }) {
   return (
     <>
+      <JoinRequests onChanged={onChanged} />
       <StuckTransfers onChanged={onChanged} />
       <MoveSoldier units={units} onChanged={onChanged} />
     </>
+  )
+}
+
+// A unit tried to add someone who already has an ATLAS record. Adding brings their
+// existing record, history and sign-in; Decline if the name doesn't match (a typo'd DoD ID).
+function JoinRequests({ onChanged }: { onChanged: () => void }) {
+  const [requests, setRequests] = useState<JoinRequest[]>([])
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  function refresh() {
+    listJoinRequests().then(setRequests).catch(() => setRequests([]))
+  }
+
+  useEffect(refresh, [])
+
+  async function decide(id: string, accept: boolean) {
+    setBusyId(id)
+    setError(null)
+    try {
+      if (accept) await acceptJoinRequest(id)
+      else await declineJoinRequest(id)
+      onChanged()
+    } catch (err) {
+      setError(errorMessage(err, accept ? 'Failed to add Soldier' : 'Failed to decline request'))
+    } finally {
+      refresh()
+      setBusyId(null)
+    }
+  }
+
+  if (requests.length === 0) return null
+
+  const typed = (r: JoinRequest) =>
+    [r.entered_rank, [r.entered_last_name, r.entered_first_name].filter(Boolean).join(', ')].filter(Boolean).join(' ') || '(no name)'
+
+  return (
+    <div className="mb-6 rounded-xl border border-line bg-panel p-4 sm:p-5">
+      <h2 className="mb-1 font-display text-[15px] font-semibold tracking-wide text-ink-dim">ALREADY IN ATLAS</h2>
+      <p className="mb-3 text-xs text-ink-muted">
+        A unit tried to add someone whose DoD ID is already in ATLAS. Add them to bring their existing record. Decline if the
+        names don&rsquo;t match.
+      </p>
+      <div className="flex flex-col gap-3">
+        {requests.map((r) => {
+          const busy = busyId === r.id
+          return (
+            <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-3 first:border-0 first:pt-0">
+              <div className="text-sm">
+                <div className="font-semibold text-ink">
+                  {r.soldier_rank} {r.soldier_last_name}, {r.soldier_first_name}
+                </div>
+                <div className="text-xs text-ink-muted">
+                  {r.current_units ? `In ${r.current_units}` : 'Not in any unit'} · {r.unit_name} wants them · sent{' '}
+                  {formatDate(r.requested_at.slice(0, 10))}
+                </div>
+                <div className="text-xs text-ink-muted">They typed: {typed(r)}</div>
+                {r.current_units && (
+                  <div className="text-xs text-warn-ink">Adding them takes them off {r.current_units}.</div>
+                )}
+              </div>
+              <div className="flex gap-2">
+                <button disabled={busy} onClick={() => decide(r.id, true)} className={`${buttonClass} bg-accent text-accent-ink`}>
+                  {busy ? 'SAVING...' : `ADD TO ${r.unit_name.toUpperCase()}`}
+                </button>
+                <button disabled={busy} onClick={() => decide(r.id, false)} className={`${buttonClass} bg-neutral-bg text-neutral-ink`}>
+                  DECLINE
+                </button>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+      {error && <p className="mt-3 text-sm text-bad-ink">{error}</p>}
+    </div>
   )
 }
 

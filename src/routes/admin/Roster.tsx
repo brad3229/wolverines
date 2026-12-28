@@ -345,6 +345,7 @@ export function Roster() {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [showAddForm, setShowAddForm] = useState(false)
+  const [addNotice, setAddNotice] = useState<string | null>(null)
   const [showInactive, setShowInactive] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [activeSoldier, setActiveSoldier] = useState<Soldier | null>(null)
@@ -475,7 +476,10 @@ export function Roster() {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 sm:mb-5">
         <p className="text-sm font-semibold text-ink-dim">{filtered.length} soldiers assigned</p>
         <button
-          onClick={() => setShowAddForm((v) => !v)}
+          onClick={() => {
+            setShowAddForm((v) => !v)
+            setAddNotice(null)
+          }}
           className="flex-shrink-0 rounded-md bg-accent px-4 py-2 text-xs font-bold tracking-wide text-accent-ink"
         >
           {showAddForm ? 'CANCEL' : '+ ADD SOLDIER'}
@@ -487,11 +491,28 @@ export function Roster() {
           <SoldierForm
             submitLabel="Add Soldier"
             onSubmit={async (values) => {
-              await createSoldier(soldierFormValuesToPayload(values))
+              const result = await createSoldier(soldierFormValuesToPayload(values))
               setShowAddForm(false)
-              refresh()
+              if (result.status === 'requested') {
+                setAddNotice(
+                  `${values.rank} ${values.last_name} already has an ATLAS account, maybe from another unit or state. ` +
+                    'The ATLAS admin has been asked to add them to your roster, with their records. ' +
+                    "You'll get a notification when it's done.",
+                )
+              } else {
+                refresh()
+              }
             }}
           />
+        </div>
+      )}
+
+      {addNotice && (
+        <div className="mb-6 flex items-start justify-between gap-3 rounded-xl border border-accent/40 bg-panel px-4 py-3 text-sm text-ink">
+          <span>{addNotice}</span>
+          <button onClick={() => setAddNotice(null)} className="text-xs font-bold tracking-wide text-ink-muted">
+            OK
+          </button>
         </div>
       )}
 

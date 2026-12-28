@@ -92,3 +92,34 @@ export async function moveSoldierAsSuperAdmin(soldierId: string, toUnitId: strin
   const { error } = await supabase.rpc('super_move_soldier', { p_soldier_id: soldierId, p_to_unit_id: toUnitId })
   if (error) throw error
 }
+
+// A unit tried to add someone whose DoD ID is already in ATLAS (see check_new_soldier).
+// Shows the name the unit typed beside the record's real one, so a typo is easy to spot.
+export interface JoinRequest {
+  id: string
+  unit_name: string
+  entered_rank: string | null
+  entered_first_name: string | null
+  entered_last_name: string | null
+  soldier_rank: string
+  soldier_first_name: string
+  soldier_last_name: string
+  current_units: string | null
+  requested_at: string
+}
+
+export async function listJoinRequests() {
+  const { data, error } = await supabase.rpc('all_join_requests')
+  if (error) throw error
+  return data as JoinRequest[]
+}
+
+export async function acceptJoinRequest(id: string) {
+  const { error } = await supabase.rpc('accept_join_request', { p_request_id: id })
+  if (error) throw error
+}
+
+export async function declineJoinRequest(id: string) {
+  const { error } = await supabase.rpc('decline_join_request', { p_request_id: id })
+  if (error) throw error
+}
