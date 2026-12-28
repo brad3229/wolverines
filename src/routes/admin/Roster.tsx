@@ -23,7 +23,7 @@ import { formatDate } from '../../lib/dates'
 import { formatPhoneNumber } from '../../lib/phone'
 import { errorMessage } from '../../lib/errors'
 import { LoadingScreen } from '../../components/LoadingScreen'
-import { RedeemTransferCode } from '../../components/RedeemTransferCode'
+import { IncomingTransfers } from '../../components/IncomingTransfers'
 import { SoldierAvatar } from '../../components/SoldierAvatar'
 import { IconPhone, IconCheck, IconGripVertical, IconBan } from '../../components/icons'
 import type { Platoon, Soldier } from '../../types/database'
@@ -345,7 +345,6 @@ export function Roster() {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [showAddForm, setShowAddForm] = useState(false)
-  const [showTransferForm, setShowTransferForm] = useState(false)
   const [showInactive, setShowInactive] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [activeSoldier, setActiveSoldier] = useState<Soldier | null>(null)
@@ -471,39 +470,17 @@ export function Roster() {
 
   return (
     <div>
+      <IncomingTransfers onAccepted={refresh} />
+
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 sm:mb-5">
         <p className="text-sm font-semibold text-ink-dim">{filtered.length} soldiers assigned</p>
-        <div className="flex flex-shrink-0 gap-2">
-          <button
-            onClick={() => {
-              setShowTransferForm((v) => !v)
-              setShowAddForm(false)
-            }}
-            className="rounded-md bg-neutral-bg px-4 py-2 text-xs font-bold tracking-wide text-neutral-ink"
-          >
-            {showTransferForm ? 'CANCEL' : 'TRANSFER IN'}
-          </button>
-          <button
-            onClick={() => {
-              setShowAddForm((v) => !v)
-              setShowTransferForm(false)
-            }}
-            className="rounded-md bg-accent px-4 py-2 text-xs font-bold tracking-wide text-accent-ink"
-          >
-            {showAddForm ? 'CANCEL' : '+ ADD SOLDIER'}
-          </button>
-        </div>
+        <button
+          onClick={() => setShowAddForm((v) => !v)}
+          className="flex-shrink-0 rounded-md bg-accent px-4 py-2 text-xs font-bold tracking-wide text-accent-ink"
+        >
+          {showAddForm ? 'CANCEL' : '+ ADD SOLDIER'}
+        </button>
       </div>
-
-      {showTransferForm && (
-        <RedeemTransferCode
-          onCancel={() => setShowTransferForm(false)}
-          onAdded={() => {
-            setShowTransferForm(false)
-            refresh()
-          }}
-        />
-      )}
 
       {showAddForm && (
         <div className="mb-6 rounded-xl border border-line bg-panel p-4 sm:p-6">

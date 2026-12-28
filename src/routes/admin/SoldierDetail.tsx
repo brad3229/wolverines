@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { getSoldier, updateSoldier } from '../../lib/soldiers'
 import { getLastSignIn, setUserRole } from '../../lib/adminApi'
-import { removeFromUnit } from '../../lib/transfers'
 import { getProfileRole } from '../../lib/profiles'
 import { errorMessage } from '../../lib/errors'
 import { listEditRequests, reviewEditRequest, coerceEditRequestValue, formatEditRequestValue } from '../../lib/editRequests'
@@ -25,7 +24,7 @@ import { formatDate, todayLocalDateString } from '../../lib/dates'
 import { SoldierForm, soldierFormValuesToPayload } from '../../components/SoldierForm'
 import { InviteSoldier, ResetPassword } from '../../components/InviteSoldier'
 import { BackButton } from '../../components/BackButton'
-import { ConfirmDialog } from '../../components/ConfirmDialog'
+import { LeavingUnit } from '../../components/LeavingUnit'
 import { SoldierAvatar } from '../../components/SoldierAvatar'
 import { LoadingScreen } from '../../components/LoadingScreen'
 import { AftScoreModal } from '../../components/AftScoreModal'
@@ -94,9 +93,6 @@ export function SoldierDetail({
   const [confirmingRoleChange, setConfirmingRoleChange] = useState(false)
   const [roleChangeLoading, setRoleChangeLoading] = useState(false)
   const [roleChangeError, setRoleChangeError] = useState<string | null>(null)
-  const [confirmingRemove, setConfirmingRemove] = useState(false)
-  const [removing, setRemoving] = useState(false)
-  const [removeError, setRemoveError] = useState<string | null>(null)
   const [confirmingSelfLink, setConfirmingSelfLink] = useState(false)
   const [selfLinkLoading, setSelfLinkLoading] = useState(false)
   const [selfLinkError, setSelfLinkError] = useState<string | null>(null)
@@ -179,22 +175,6 @@ export function SoldierDetail({
       setSelfLinkError(errorMessage(err, 'Failed to link account'))
     } finally {
       setSelfLinkLoading(false)
-    }
-  }
-
-  async function handleRemoveFromUnit() {
-    if (!soldier) return
-    setRemoving(true)
-    setRemoveError(null)
-    try {
-      await removeFromUnit(soldier.id)
-      setConfirmingRemove(false)
-      if (onRemoved) onRemoved()
-      else navigate('/admin/roster')
-    } catch (err) {
-      setRemoveError(errorMessage(err, 'Failed to remove from unit'))
-    } finally {
-      setRemoving(false)
     }
   }
 
@@ -569,37 +549,7 @@ export function SoldierDetail({
       )}
 
       {soldier.profile_id !== session?.user.id && (
-        <div className="mb-6 rounded-xl border border-line bg-panel p-4 sm:p-6">
-          <h2 className="mb-1 font-display text-[15px] font-semibold tracking-wide text-ink-dim">LEAVING THE UNIT</h2>
-          <p className="mb-3 text-sm text-ink-muted">
-            Moving to another unit that uses ATLAS? Have them get a transfer code under Settings and give it to that
-            unit&rsquo;s admin. For ETS or anyone else leaving, remove them here.
-          </p>
-          <button
-            onClick={() => setConfirmingRemove(true)}
-            className="rounded-md bg-bad-bg px-4 py-2 text-xs font-bold tracking-wide text-bad-ink"
-          >
-            REMOVE FROM UNIT
-          </button>
-        </div>
-      )}
-
-      {confirmingRemove && (
-        <ConfirmDialog
-          title={`Remove ${soldier.rank} ${soldier.last_name} from the unit?`}
-          confirmLabel="REMOVE"
-          busyLabel="REMOVING..."
-          busy={removing}
-          error={removeError}
-          onConfirm={handleRemoveFromUnit}
-          onDismiss={() => {
-            setConfirmingRemove(false)
-            setRemoveError(null)
-          }}
-        >
-          They come off the roster, and you stop seeing their profile, AFT scores and weapons quals. Their attendance,
-          counselings and requests stay with the unit under their name. Any admin access they have here ends.
-        </ConfirmDialog>
+        <LeavingUnit soldier={soldier} onRemoved={() => (onRemoved ? onRemoved() : navigate('/admin/roster'))} />
       )}
 
       <div className="mb-6 rounded-xl border border-line bg-panel p-4 sm:p-6">

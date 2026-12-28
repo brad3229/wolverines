@@ -5,6 +5,7 @@ import { listSutaRequests } from '../lib/sutaRequests'
 import { listEditRequests } from '../lib/editRequests'
 import { listPayIssues } from '../lib/payIssues'
 import { listGearRequests } from '../lib/gearRequests'
+import { listIncomingTransfers } from '../lib/transfers'
 import { countPendingTaskVerifications } from '../lib/tasks'
 import { listUnreadNotifications } from '../lib/notifications'
 import { getOwnSoldierRecord } from '../lib/soldiers'
@@ -35,6 +36,7 @@ interface AuthState {
   pendingPayIssueCount: number
   pendingTaskVerificationCount: number
   pendingGearRequestCount: number
+  pendingIncomingTransferCount: number
   refreshPendingCounts: () => void
   notifications: Notification[]
   notificationsError: boolean
@@ -62,6 +64,7 @@ export const AuthContext = createContext<AuthState>({
   pendingPayIssueCount: 0,
   pendingTaskVerificationCount: 0,
   pendingGearRequestCount: 0,
+  pendingIncomingTransferCount: 0,
   refreshPendingCounts: () => {},
   notifications: [],
   notificationsError: false,
@@ -90,6 +93,7 @@ export function useAuthState(): AuthState {
   const [pendingPayIssueCount, setPendingPayIssueCount] = useState(0)
   const [pendingTaskVerificationCount, setPendingTaskVerificationCount] = useState(0)
   const [pendingGearRequestCount, setPendingGearRequestCount] = useState(0)
+  const [pendingIncomingTransferCount, setPendingIncomingTransferCount] = useState(0)
   const [mfaRefreshTrigger, setMfaRefreshTrigger] = useState(0)
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [notificationsError, setNotificationsError] = useState(false)
@@ -259,6 +263,7 @@ export function useAuthState(): AuthState {
       setPendingPayIssueCount(0)
       setPendingTaskVerificationCount(0)
       setPendingGearRequestCount(0)
+      setPendingIncomingTransferCount(0)
       return
     }
     listSutaRequests().then((all) => setPendingSutaCount(all.filter((r) => r.status === 'pending').length)).catch(() => {})
@@ -266,6 +271,7 @@ export function useAuthState(): AuthState {
     listPayIssues().then((all) => setPendingPayIssueCount(all.filter((i) => i.status === 'open').length)).catch(() => {})
     countPendingTaskVerifications().then(setPendingTaskVerificationCount).catch(() => {})
     listGearRequests().then((all) => setPendingGearRequestCount(all.filter((r) => r.status === 'open').length)).catch(() => {})
+    listIncomingTransfers().then((all) => setPendingIncomingTransferCount(all.length)).catch(() => {})
   }, [role])
 
   // Drives the "Review SUTA", "Dashboard", and "Pay Issues" nav badges -- re-fetched whenever
@@ -317,6 +323,7 @@ export function useAuthState(): AuthState {
     pendingPayIssueCount,
     pendingTaskVerificationCount,
     pendingGearRequestCount,
+    pendingIncomingTransferCount,
     refreshPendingCounts,
     notifications,
     notificationsError,

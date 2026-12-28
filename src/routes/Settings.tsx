@@ -3,7 +3,6 @@ import { signOut } from '../lib/pushNotifications'
 import { useAuth } from '../hooks/useAuth'
 import { AvatarUploader } from '../components/AvatarUploader'
 import { UnitSwitcher } from '../components/UnitSwitcher'
-import { TransferCode } from '../components/TransferCode'
 import { registerPasskey, listPasskeys, deletePasskey, browserSupportsPasskeys } from '../lib/passkey'
 import { errorMessage } from '../lib/errors'
 import type { PasskeyListItem } from '@supabase/supabase-js'
@@ -65,7 +64,6 @@ export function Settings() {
           <div className="mb-6">
             <AvatarUploader />
           </div>
-          <TransferCode />
         </>
       )}
 

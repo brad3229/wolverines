@@ -80,6 +80,7 @@ function buildAdminNav(
   pendingPayIssueCount: number,
   pendingTaskVerificationCount: number,
   pendingGearRequestCount: number,
+  pendingIncomingTransferCount: number,
   isSuperAdmin: boolean,
 ): NavItem[] {
   return [
@@ -91,7 +92,13 @@ function buildAdminNav(
       badge: pendingEditRequestCount,
       group: 'Operations',
     },
-    { to: '/admin/roster', label: 'Roster', icon: <IconRoster />, group: 'Operations' },
+    {
+      to: '/admin/roster',
+      label: 'Roster',
+      icon: <IconRoster />,
+      badge: pendingIncomingTransferCount,
+      group: 'Operations',
+    },
     { to: '/admin/calendar', label: 'Drill Dates', shortLabel: 'Drills', icon: <IconCalendar />, group: 'Operations' },
     { to: '/admin/attendance', label: 'Attendance', shortLabel: 'Attnd', icon: <IconAttendance />, group: 'Operations' },
     {
@@ -177,6 +184,7 @@ function App() {
     auth.pendingPayIssueCount,
     auth.pendingTaskVerificationCount,
     auth.pendingGearRequestCount,
+    auth.pendingIncomingTransferCount,
     auth.isSuperAdmin,
   )
 
