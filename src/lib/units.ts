@@ -43,3 +43,52 @@ export async function leaveUnitAsAdmin(unitId: string, profileId: string) {
   const { error } = await supabase.from('unit_admins').delete().eq('unit_id', unitId).eq('profile_id', profileId)
   if (error) throw error
 }
+
+// Override for stuck transfers: every waiting transfer, from any unit.
+export interface PendingTransfer {
+  id: string
+  soldier_rank: string
+  soldier_first_name: string
+  soldier_last_name: string
+  from_unit_name: string
+  to_unit_name: string
+  to_unit_admin_count: number
+  requested_at: string
+}
+
+export async function listAllPendingTransfers() {
+  const { data, error } = await supabase.rpc('all_pending_transfers')
+  if (error) throw error
+  return data as PendingTransfer[]
+}
+
+export async function completeTransferAsSuperAdmin(transferId: string) {
+  const { error } = await supabase.rpc('super_complete_transfer', { p_transfer_id: transferId })
+  if (error) throw error
+}
+
+export async function cancelTransferAsSuperAdmin(transferId: string) {
+  const { error } = await supabase.rpc('super_cancel_transfer', { p_transfer_id: transferId })
+  if (error) throw error
+}
+
+// Rank, name and current units only: enough to be sure it's the right person.
+export interface FoundSoldier {
+  id: string
+  rank: string
+  first_name: string
+  last_name: string
+  current_units: string | null
+}
+
+export async function findSoldierByDodId(dodId: string) {
+  const { data, error } = await supabase.rpc('super_find_soldier', { p_dod_id: dodId })
+  if (error) throw error
+  return data as FoundSoldier[]
+}
+
+// Off every roster they're on, into this unit, without either unit acting.
+export async function moveSoldierAsSuperAdmin(soldierId: string, toUnitId: string) {
+  const { error } = await supabase.rpc('super_move_soldier', { p_soldier_id: soldierId, p_to_unit_id: toUnitId })
+  if (error) throw error
+}

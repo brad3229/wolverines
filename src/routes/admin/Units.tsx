@@ -11,6 +11,7 @@ import {
   type UnitOverview,
 } from '../../lib/units'
 import { LoadingScreen } from '../../components/LoadingScreen'
+import { TransferOverride } from '../../components/TransferOverride'
 
 const inputClass =
   'w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none'
@@ -58,6 +59,8 @@ export function Units() {
       </p>
 
       {error && <p className="mb-4 text-sm text-bad-ink">{error}</p>}
+
+      {units && <TransferOverride units={units} onChanged={refresh} />}
 
       <form
         className="mb-6 flex gap-2 rounded-xl border border-line bg-panel p-4"
