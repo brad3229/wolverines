@@ -60,3 +60,15 @@ export async function setRequestAlerts(profileId: string, on: boolean) {
   const { error } = await supabase.from('notification_settings').upsert({ profile_id: profileId, request_alerts: on })
   if (error) throw error
 }
+
+// Read and unread together, newest first -- the Activity tab on the profile card.
+export async function listRecentNotifications(profileId: string, limit = 25) {
+  const { data, error } = await supabase
+    .from('notifications')
+    .select('*')
+    .eq('profile_id', profileId)
+    .order('created_at', { ascending: false })
+    .limit(limit)
+  if (error) throw error
+  return data as Notification[]
+}

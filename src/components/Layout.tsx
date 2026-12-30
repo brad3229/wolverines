@@ -8,6 +8,7 @@ import { NavAvatar, NavList, SideNav } from './SideNav'
 import type { NavItem, NavProfile } from './SideNav'
 import { IconBell } from './icons'
 import { UnitChangeNotice } from './UnitChangeNotice'
+import { ProfileSheet } from './ProfileSheet'
 
 interface LayoutProps {
   navItems: NavItem[]
@@ -15,14 +16,10 @@ interface LayoutProps {
   // Bottom tab bars get cramped once a role has more than a handful of nav items
   // (admin's is up to 7) -- 'menu' swaps mobile nav for a hamburger dropdown instead.
   mobileNav?: 'tabs' | 'menu'
-  // Route the mobile banner links to (only shown where set, and only makes
-  // sense on a role's dashboard route -- see profileLink usage in App.tsx).
-  // Sign-out moves off the dropdown and onto whatever page this points at.
+  // Shows the mobile profile banner (dashboard routes only -- see App.tsx), which opens
+  // the profile card. This is the role's own profile page, or Settings for admin, who
+  // has no profile page; it's dropped from the mobile menu since the card covers it.
   profileLink?: string
-  // Subtitle under the name on that banner -- "View Profile" for soldiers
-  // (a real profile page), "Settings" for admin (no separate profile page,
-  // so the banner just opens Settings directly).
-  profileLinkLabel?: string
 }
 
 export function Layout({
@@ -30,11 +27,11 @@ export function Layout({
   children,
   mobileNav = 'tabs',
   profileLink,
-  profileLinkLabel = 'View Profile',
 }: LayoutProps) {
   const { session, soldier, unit } = useAuth()
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [profileOpen, setProfileOpen] = useState(false)
   const mainRef = useRef<HTMLElement>(null)
   const {
     open: notifSheetOpen,
@@ -213,9 +210,19 @@ export function Layout({
           className="sticky bottom-0 z-20 flex-shrink-0 px-2.5 pt-1.5 md:hidden"
           style={{ paddingBottom: 'calc(0.625rem + env(safe-area-inset-bottom))' }}
         >
-          <NavLink
-            to={profileLink}
-            className="flex items-center gap-2.5 rounded-[18px] border border-line bg-surface-raised px-3 py-2.5 shadow-lg transition-colors active:bg-line-soft"
+          <div
+            role="button"
+            tabIndex={0}
+            aria-label="Open your profile"
+            aria-expanded={profileOpen}
+            onClick={() => setProfileOpen(true)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                setProfileOpen(true)
+              }
+            }}
+            className="flex cursor-pointer items-center gap-2.5 rounded-[18px] border border-line bg-surface-raised px-3 py-2.5 shadow-lg transition-colors active:bg-line-soft"
           >
             {soldier?.avatar_url ? (
               <img
@@ -232,7 +239,7 @@ export function Layout({
               <div className="truncate font-display text-[13.5px] font-bold uppercase tracking-wide text-ink">
                 {profileName}
               </div>
-              <div className="text-[11px] text-ink-muted">{profileLinkLabel}</div>
+              <div className="text-[11px] text-ink-muted">Tap for your profile</div>
             </div>
             <button
               onClick={(e) => {
@@ -251,8 +258,19 @@ export function Layout({
                 </span>
               )}
             </button>
-          </NavLink>
+          </div>
         </div>
+      )}
+
+      {profileLink && (
+        <ProfileSheet
+          open={profileOpen}
+          onClose={() => setProfileOpen(false)}
+          editTo={profileLink.endsWith('/profile') ? profileLink : soldier ? `/admin/roster/${soldier.id}` : null}
+          settingsTo={navItems.find((item) => item.to.endsWith('/settings'))?.to ?? profileLink}
+          unreadCount={unreadCount}
+          onOpenNotifications={() => setNotifSheetOpen(true)}
+        />
       )}
 
       {/* Bottom sheet -- kept mounted (not conditionally rendered) so the

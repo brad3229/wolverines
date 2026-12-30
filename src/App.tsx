@@ -234,7 +234,7 @@ function App() {
             path="/admin/dashboard"
             element={
               <RequireRole allow={['admin']}>
-                <Layout navItems={adminNav} mobileNav="menu" profileLink="/admin/settings" profileLinkLabel="Settings">
+                <Layout navItems={adminNav} mobileNav="menu" profileLink="/admin/settings">
                   <AdminDashboard />
                 </Layout>
               </RequireRole>
