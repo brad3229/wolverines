@@ -38,9 +38,6 @@ function ncoerFlag(s: Soldier) {
   return flagForDate(ncoerDueDate(s.last_ncoer_date), NCOER_WARNING_DAYS)
 }
 
-function mrcFlagged(s: Soldier) {
-  return s.mrc_status === '3' || s.mrc_status === '4'
-}
 
 // A squad's drop target isn't just its header -- every row belonging to that
 // squad is droppable too (see DesktopSoldierRow/MobileSoldierCard). Styling is
@@ -207,11 +204,6 @@ function MobileSoldierCard({ soldier: s }: { soldier: Soldier }) {
                   NCOER
                 </span>
               )}
-              {mrcFlagged(s) && (
-                <span className="rounded-md bg-warn-bg px-2 py-0.5 text-[10px] font-bold tracking-wide text-warn-ink">
-                  MRC {s.mrc_status}
-                </span>
-              )}
               {!s.receives_drill_pay && (
                 <span className="rounded-md bg-warn-bg px-2 py-0.5 text-[10px] font-bold tracking-wide text-warn-ink">
                   DO NOT PAY
@@ -308,11 +300,6 @@ function DesktopSoldierRow({
           {ncoerFlag(s) && (
             <span className="rounded-md bg-warn-bg px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-warn-ink">
               NCOER
-            </span>
-          )}
-          {mrcFlagged(s) && (
-            <span className="rounded-md bg-warn-bg px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-warn-ink">
-              MRC {s.mrc_status}
             </span>
           )}
         </div>

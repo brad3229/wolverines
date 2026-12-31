@@ -16,12 +16,6 @@ function aftTone(latestTest: AftTest | null): Tone {
   return 'good'
 }
 
-function mrcTone(mrcStatus: Soldier['mrc_status']): Tone {
-  if (mrcStatus === '4') return 'bad'
-  if (mrcStatus === '3') return 'warn'
-  return 'good'
-}
-
 export interface ReadinessSummary {
   total: number
   goCount: number
@@ -30,7 +24,7 @@ export interface ReadinessSummary {
   pct: number
 }
 
-// Same AFT+MRC-only deployability rule the Readiness Matrix uses (CAC/GTCC/NCOER
+// Same AFT-only deployability rule the Readiness Matrix uses (CAC/GTCC/NCOER
 // are tracked there too, but don't affect whether a soldier counts as deployable) --
 // kept here as the one shared source of truth so this summary and the matrix's
 // DEPLOYABLE % can never quietly drift apart.
@@ -45,9 +39,8 @@ export function computeReadinessSummary(soldiers: Soldier[], aftTests: AftTest[]
   let noGoCount = 0
   for (const s of soldiers) {
     if (s.status !== 'active') continue
-    const aTone = aftTone(latestAftBySoldier.get(s.id) ?? null)
-    const mTone = mrcTone(s.mrc_status)
-    const tone: Tone = aTone === 'bad' || mTone === 'bad' ? 'bad' : aTone === 'warn' || mTone === 'warn' ? 'warn' : 'good'
+    // MRC used to count here too; it was taken out of ATLAS to keep medical info out.
+    const tone = aftTone(latestAftBySoldier.get(s.id) ?? null)
     if (tone === 'good') goCount++
     else if (tone === 'warn') atRiskCount++
     else noGoCount++

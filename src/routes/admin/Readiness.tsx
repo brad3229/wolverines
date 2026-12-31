@@ -32,22 +32,16 @@ function StatusPill({ tone, label }: { tone: Tone; label: string }) {
 // The matrix cells themselves -- a solid color block per soldier/category, the
 // tone doing the talking rather than a text badge. Good is left blank on
 // purpose (nothing to flag); warn/bad/neutral get a one-character glyph.
-// MRC is the exception -- its number (1-4) is itself the informative part,
-// so it always shows even on a "good" 1 or 2.
 function StatusBlock({
   tone,
-  label,
-  numeric,
   onClick,
   selected,
 }: {
   tone: Tone
-  label: string
-  numeric?: boolean
   onClick?: () => void
   selected?: boolean
 }) {
-  const glyph = numeric ? label : tone === 'warn' ? '!' : tone === 'bad' ? '×' : tone === 'neutral' ? '–' : ''
+  const glyph = tone === 'warn' ? '!' : tone === 'bad' ? '×' : tone === 'neutral' ? '–' : ''
   return (
     <div
       onClick={onClick}
@@ -72,7 +66,7 @@ interface StatusCell {
   tone: Tone
   label: string
   // The word shown as a pill in the detail panel -- distinct from `label`,
-  // which is the short matrix-cell code/glyph trigger (OK/SOON/1-4/etc).
+  // which is the short matrix-cell code (OK/SOON/etc).
   pillLabel: string
   // Full sentence for the detail panel, day counts and all.
   detail: string
@@ -81,7 +75,6 @@ interface StatusCell {
 interface ReadinessRow {
   soldier: Soldier
   aft: StatusCell
-  mrc: StatusCell
   wpnsQual: StatusCell
   gtcc: StatusCell
   ncoer: StatusCell
@@ -115,17 +108,6 @@ function buildRow(soldier: Soldier, latestAftTest: AftTest | null, latestWeapons
       label: labelForFlag(flag, 'OVERDUE'),
       pillLabel: flag === 'expired' ? 'OVERDUE' : flag === 'soon' ? 'DUE SOON' : 'CURRENT',
       detail,
-    }
-  })()
-
-  const mrc: StatusCell = (() => {
-    if (!soldier.mrc_status) return { tone: 'neutral', label: '—', pillLabel: 'NOT RECORDED', detail: 'No MRC status on record.' }
-    const tone: Tone = soldier.mrc_status === '4' ? 'bad' : soldier.mrc_status === '3' ? 'warn' : 'good'
-    return {
-      tone,
-      label: soldier.mrc_status,
-      pillLabel: tone === 'good' ? 'READY' : 'FLAGGED',
-      detail: `Medical Readiness Classification ${soldier.mrc_status}.`,
     }
   })()
 
@@ -184,24 +166,24 @@ function buildRow(soldier: Soldier, latestAftTest: AftTest | null, latestWeapons
     }
   })()
 
-  return { soldier, aft, mrc, wpnsQual, gtcc, ncoer }
+  return { soldier, aft, wpnsQual, gtcc, ncoer }
 }
 
-type CategoryKey = 'aft' | 'mrc' | 'wpnsQual' | 'gtcc' | 'ncoer'
+type CategoryKey = 'aft' | 'wpnsQual' | 'gtcc' | 'ncoer'
 
 const CATEGORY_LABEL: Record<CategoryKey, string> = {
   aft: 'AFT',
-  mrc: 'MRC',
   wpnsQual: 'WPNS QUAL',
   gtcc: 'GTCC',
   ncoer: 'NCOER',
 }
 
-// Same AFT+MRC-only rule as isFlagged below, just split into three tiers
-// (good/warn/bad) instead of a flagged/not-flagged boolean.
+// Same AFT-only rule as isFlagged below, just split into three tiers
+// (good/warn/bad) instead of a flagged/not-flagged boolean. A Soldier with no AFT on
+// record counts as good, matching computeReadinessSummary.
 function deployStatus(r: ReadinessRow): Tone {
-  if (r.aft.tone === 'bad' || r.mrc.tone === 'bad') return 'bad'
-  if (r.aft.tone === 'warn' || r.mrc.tone === 'warn') return 'warn'
+  if (r.aft.tone === 'bad') return 'bad'
+  if (r.aft.tone === 'warn') return 'warn'
   return 'good'
 }
 
@@ -322,7 +304,7 @@ export function Readiness() {
   const rows = soldiers.map((s) =>
     buildRow(s, latestAftBySoldier.get(s.id) ?? null, latestWeaponsQualBySoldier.get(s.id) ?? null),
   )
-  // Deployability only turns on AFT and MRC -- WPNS QUAL/GTCC/NCOER are tracked here too
+  // Deployability only turns on AFT -- WPNS QUAL/GTCC/NCOER are tracked here too
   // (still shown, still colored) but don't affect whether a soldier counts as flagged.
   const isFlagged = (r: ReadinessRow) => deployStatus(r) !== 'good'
   const visibleRows = flaggedOnly ? rows.filter(isFlagged) : rows
@@ -392,11 +374,10 @@ export function Readiness() {
                                 {r.soldier.rank} {r.soldier.last_name}, {r.soldier.first_name}
                               </span>
                             </div>
-                            <div className="grid grid-cols-5 gap-1.5 text-center">
-                              {(['AFT', 'MRC', 'WPNS QUAL', 'GTCC', 'NCOER'] as const).map((label) => {
+                            <div className="grid grid-cols-4 gap-1.5 text-center">
+                              {(['AFT', 'WPNS QUAL', 'GTCC', 'NCOER'] as const).map((label) => {
                                 const cell = {
                                   AFT: r.aft,
-                                  MRC: r.mrc,
                                   'WPNS QUAL': r.wpnsQual,
                                   GTCC: r.gtcc,
                                   NCOER: r.ncoer,
@@ -404,7 +385,7 @@ export function Readiness() {
                                 return (
                                   <div key={label}>
                                     <div className="mb-1 text-[9px] tracking-wide text-ink-faint">{label}</div>
-                                    <StatusBlock tone={cell.tone} label={cell.label} numeric={label === 'MRC'} />
+                                    <StatusBlock tone={cell.tone} />
                                   </div>
                                 )
                               })}
@@ -433,7 +414,6 @@ export function Readiness() {
                         <tr>
                           <th className="px-4 py-3 text-[11px] font-semibold tracking-wide text-ink-muted">NAME</th>
                           <th className="px-4 py-3 text-[11px] font-semibold tracking-wide text-ink-muted">AFT</th>
-                          <th className="px-4 py-3 text-[11px] font-semibold tracking-wide text-ink-muted">MRC</th>
                           <th className="px-4 py-3 text-[11px] font-semibold tracking-wide text-ink-muted">WPNS QUAL</th>
                           <th className="px-4 py-3 text-[11px] font-semibold tracking-wide text-ink-muted">GTCC</th>
                           <th className="px-4 py-3 text-[11px] font-semibold tracking-wide text-ink-muted">NCOER</th>
@@ -454,12 +434,10 @@ export function Readiness() {
                                   {r.soldier.last_name}, {r.soldier.first_name}
                                 </Link>
                               </td>
-                              {(['aft', 'mrc', 'wpnsQual', 'gtcc', 'ncoer'] as const).map((category) => (
+                              {(['aft', 'wpnsQual', 'gtcc', 'ncoer'] as const).map((category) => (
                                 <td key={category} className="p-1.5">
                                   <StatusBlock
                                     tone={r[category].tone}
-                                    label={r[category].label}
-                                    numeric={category === 'mrc'}
                                     onClick={() => setSelectedCell({ soldierId: r.soldier.id, category })}
                                     selected={selectedCell?.soldierId === r.soldier.id && selectedCell?.category === category}
                                   />
