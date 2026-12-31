@@ -17,6 +17,7 @@ import { todayLocalDateString, formatMonthLabel } from '../../lib/dates'
 import { useAuth } from '../../hooks/useAuth'
 import { useFormerSoldierLabel } from '../../hooks/useFormerSoldierLabel'
 import { DrillReminderPrompt } from '../../components/DrillReminders'
+import { InstallCard } from '../../components/InstallApp'
 import { LoadingScreen } from '../../components/LoadingScreen'
 import { IconRoster, IconCalendar, IconInbox, IconAttendance, IconAlertTriangle, IconEvaluation } from '../../components/icons'
 import type { DrillEvent, EditRequest, ReadinessSnapshot, Soldier } from '../../types/database'
@@ -139,6 +140,7 @@ export function Dashboard() {
     <div className="mx-auto max-w-[1280px]">
       {loadError && <p className="mb-4 text-sm text-bad-ink">{loadError}</p>}
 
+      <InstallCard />
       <DrillReminderPrompt />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">

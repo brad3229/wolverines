@@ -8,6 +8,8 @@ import { signOut } from '../lib/pushNotifications'
 import { formatDate } from '../lib/dates'
 import type { Notification } from '../types/database'
 import { IconBell, IconClose, IconPencil, IconSettings, IconSignOut, IconSwap } from './icons'
+import { InstallSheet } from './InstallApp'
+import { canInstall, canPromptInstall, promptInstall } from '../lib/install'
 
 interface ProfileSheetProps {
   open: boolean
@@ -30,6 +32,7 @@ export function ProfileSheet({ open, onClose, editTo, settingsTo, unreadCount, o
   const [tab, setTab] = useState<'main' | 'activity'>('main')
   const [activity, setActivity] = useState<Notification[] | null>(null)
   const [dragY, setDragY] = useState(0)
+  const [installOpen, setInstallOpen] = useState(false)
   const dragStart = useRef<number | null>(null)
 
   // Fresh each time it opens, so it never shows stale activity.
@@ -246,6 +249,19 @@ export function ProfileSheet({ open, onClose, editTo, settingsTo, unreadCount, o
             >
               <IconBell className="h-6 w-6" />
             </DockButton>
+            {canInstall() && (
+              <DockButton
+                label="Install"
+                onClick={() => {
+                  onClose()
+                  // One tap where the browser allows it; picture steps otherwise.
+                  if (canPromptInstall()) promptInstall().catch(() => setInstallOpen(true))
+                  else setInstallOpen(true)
+                }}
+              >
+                <img src={`${import.meta.env.BASE_URL}icon-192.png`} alt="" className="h-6 w-6 rounded-md" />
+              </DockButton>
+            )}
             <DockButton label="Settings" onClick={() => go(settingsTo)}>
               <IconSettings className="h-6 w-6" />
             </DockButton>
@@ -255,6 +271,7 @@ export function ProfileSheet({ open, onClose, editTo, settingsTo, unreadCount, o
           </div>
         </div>
       </div>
+      {installOpen && <InstallSheet onClose={() => setInstallOpen(false)} />}
     </div>
   )
 }

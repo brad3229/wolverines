@@ -1,18 +1,12 @@
-import { useState, useSyncExternalStore } from 'react'
+import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { supabase } from '../lib/supabaseClient'
 import { errorMessage } from '../lib/errors'
 import { listVerifiedTotpFactor, verifyFactor } from '../lib/mfa'
 import { passwordRequirements } from '../lib/password'
 import type { InviteLink } from '../lib/invite'
-import {
-  canPromptInstall,
-  isAndroid,
-  isInstalled,
-  isIos,
-  promptInstall,
-  subscribeInstallPrompt,
-} from '../lib/install'
+import { isAndroid, isInstalled, isIos } from '../lib/install'
+import { AppPicture, InstallSteps } from './InstallApp'
 
 type Step = 'name' | 'password' | '2fa' | 'changed' | 'install' | 'not-me' | 'expired'
 
@@ -50,51 +44,8 @@ function Screen({ children }: { children: ReactNode }) {
   )
 }
 
-function PictureStep({ number, picture, children }: { number: number; picture: ReactNode; children: ReactNode }) {
-  return (
-    <li className="flex items-center gap-4 rounded-xl border border-line bg-panel p-4 text-left">
-      <span className="font-display text-3xl font-semibold text-accent-soft-ink">{number}</span>
-      <span className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-xl bg-white text-[#0a7aff]">
-        {picture}
-      </span>
-      <span className="text-lg font-bold leading-tight">{children}</span>
-    </li>
-  )
-}
-
-const pictureProps = {
-  viewBox: '0 0 24 24',
-  fill: 'none',
-  stroke: 'currentColor',
-  strokeWidth: 1.8,
-  strokeLinecap: 'round',
-  strokeLinejoin: 'round',
-  className: 'h-9 w-9',
-  'aria-hidden': true,
-} as const
-
-const SharePicture = (
-  <svg {...pictureProps}>
-    <path d="M12 14.5V3M8.5 6.2 12 3l3.5 3.2M8 9.5H5.5V21h13V9.5H16" />
-  </svg>
-)
-const AddPicture = (
-  <svg {...pictureProps}>
-    <rect x="4" y="4" width="16" height="16" rx="3.5" />
-    <path d="M12 8.5v7M8.5 12h7" />
-  </svg>
-)
-const MenuPicture = (
-  <svg {...pictureProps} fill="currentColor" stroke="none">
-    <circle cx="12" cy="5" r="2" />
-    <circle cx="12" cy="12" r="2" />
-    <circle cx="12" cy="19" r="2" />
-  </svg>
-)
-const AppPicture = <img src={`${import.meta.env.BASE_URL}icon-192.png`} alt="" className="h-14 w-14 rounded-xl" />
 
 function InstallStep({ email, onDone }: { email: string; onDone: () => void }) {
-  const canPrompt = useSyncExternalStore(subscribeInstallPrompt, canPromptInstall)
   const [installed, setInstalled] = useState(false)
 
   if (installed) {
@@ -110,41 +61,7 @@ function InstallStep({ email, onDone }: { email: string; onDone: () => void }) {
   return (
     <Screen>
       <h1 className="mb-6 font-display text-3xl font-semibold">Put ATLAS on your phone</h1>
-      {canPrompt ? (
-        <button
-          type="button"
-          onClick={() => promptInstall().then(setInstalled, () => setInstalled(false))}
-          className={BIG_BUTTON}
-        >
-          INSTALL
-        </button>
-      ) : (
-        <ol className="flex flex-col gap-3">
-          {isIos() ? (
-            <>
-              <PictureStep number={1} picture={SharePicture}>
-                Tap Share
-                <span className="mt-1 block text-sm font-normal text-ink-muted">Don&rsquo;t see it? Tap ••• first.</span>
-              </PictureStep>
-              <PictureStep number={2} picture={AddPicture}>
-                Tap Add to Home Screen
-              </PictureStep>
-            </>
-          ) : (
-            <>
-              <PictureStep number={1} picture={MenuPicture}>
-                Tap the menu
-              </PictureStep>
-              <PictureStep number={2} picture={AddPicture}>
-                Tap Add to Home screen
-              </PictureStep>
-            </>
-          )}
-          <PictureStep number={3} picture={AppPicture}>
-            Open ATLAS and sign in
-          </PictureStep>
-        </ol>
-      )}
+      <InstallSteps lastStep="Open ATLAS and sign in" onInstalled={() => setInstalled(true)} />
       <p className="mt-6 text-sm text-ink-muted">
         Sign in with
         <strong className="block break-all text-base text-ink">{email}</strong>

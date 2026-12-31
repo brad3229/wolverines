@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { usePushReminders } from '../hooks/usePushReminders'
 import { remindersTurnedOff } from '../lib/pushNotifications'
-import { isInstalled, isIos } from '../lib/install'
+import { isInstalled } from '../lib/install'
 import { getRequestAlerts, setRequestAlerts } from '../lib/notifications'
 import { errorMessage } from '../lib/errors'
 import { useAuth } from '../hooks/useAuth'
@@ -19,10 +19,6 @@ function readDismissed(): boolean {
   }
 }
 
-// iPhones and iPads only offer push to apps opened from the home screen.
-function needsHomeScreenInstall(): boolean {
-  return isIos() && !isInstalled()
-}
 
 function RequestAlertSetting({ profileId }: { profileId: string }) {
   const [on, setOn] = useState<boolean | null>(null)
@@ -110,8 +106,9 @@ export function DrillReminderPrompt({ fullScreen = false }: { fullScreen?: boole
   const { status, busy, error, toggle } = usePushReminders()
   const [dismissed, setDismissed] = useState(readDismissed)
 
-  const install = status === 'unsupported' && needsHomeScreenInstall()
-  if (dismissed || remindersTurnedOff() || (status !== 'unsubscribed' && !install)) return null
+  // An iPhone in Safari can't get reminders until ATLAS is on the home screen; the
+  // install card (InstallCard) covers that, so this stays out of the way.
+  if (dismissed || remindersTurnedOff() || status !== 'unsubscribed') return null
 
   function dismiss() {
     try {
@@ -156,9 +153,7 @@ export function DrillReminderPrompt({ fullScreen = false }: { fullScreen?: boole
       <div className="min-w-0 flex-1 basis-52">
         <div className="text-sm font-semibold">Turn on notifications</div>
         <div className="mt-0.5 text-xs text-ink-muted">
-          {install
-            ? 'In Safari, tap Share, then Add to Home Screen. Open ATLAS from the new icon to turn on notifications.'
-            : 'Know about drills and requests without opening ATLAS.'}
+          Know about drills and requests without opening ATLAS.
         </div>
         {error && <div className="mt-1 text-xs text-bad-ink">{error}</div>}
       </div>
@@ -168,18 +163,16 @@ export function DrillReminderPrompt({ fullScreen = false }: { fullScreen?: boole
           onClick={dismiss}
           className="rounded-md px-3 py-2 text-xs font-semibold text-ink-muted transition-colors hover:text-ink"
         >
-          {install ? 'Dismiss' : 'Not now'}
+          Not now
         </button>
-        {!install && (
-          <button
-            type="button"
-            onClick={toggle}
-            disabled={busy}
-            className="rounded-md bg-accent px-4 py-2 text-xs font-bold text-accent-ink disabled:opacity-50"
-          >
-            {busy ? 'Turning on...' : 'Turn on'}
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={toggle}
+          disabled={busy}
+          className="rounded-md bg-accent px-4 py-2 text-xs font-bold text-accent-ink disabled:opacity-50"
+        >
+          {busy ? 'Turning on...' : 'Turn on'}
+        </button>
       </div>
     </div>
   )
