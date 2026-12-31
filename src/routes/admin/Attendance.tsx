@@ -3,6 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { listSoldiers } from '../../lib/soldiers'
 import { getDrillEvent, updateDrillEvent, setDrillEventCancelled, EVENT_TYPE_LABEL, formatEventDateRange, googleMapsUrl } from '../../lib/drillEvents'
 import { listAttendanceForEvent, markAttendance, deleteAttendance, attendanceRowClass } from '../../lib/attendance'
+import { AskedOffTag } from '../../components/AskedOffTag'
+import { useAskedOff } from '../../hooks/useAskedOff'
 import { EventForm, eventFormValuesToPayload } from '../../components/EventForm'
 import { CancelEventDialog } from '../../components/CancelEventDialog'
 import { DeleteEventDialog } from '../../components/DeleteEventDialog'
@@ -39,6 +41,7 @@ export function AttendancePage() {
   const [pending, setPending] = useState<Set<string>>(new Set())
   const [error, setError] = useState<string | null>(null)
   const [noteModal, setNoteModal] = useState<{ name: string; reason: string } | null>(null)
+  const askedOff = useAskedOff(eventId)
 
   useEffect(() => {
     if (!eventId) return
@@ -305,6 +308,7 @@ export function AttendancePage() {
                       <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
                         <SoldierAvatar soldier={soldier} className="h-7 w-7" />
                         {soldier.rank} {soldier.last_name}, {soldier.first_name}
+                        <AskedOffTag request={askedOff[soldier.id]} />
                         {isSelfReported && (
                           <span className="rounded-md bg-warn-bg px-2 py-0.5 text-[10px] font-bold tracking-wide text-warn-ink">
                             SELF-REPORTED

@@ -194,3 +194,14 @@ export async function markMakeupComplete(params: { id: string; notes: string }) 
   if (error) throw error
   return data as SutaRequest
 }
+
+// Who asked off one drill, for the attendance screens' "Asked off" tags.
+export async function listSutaRequestsForEvent(drillEventId: string) {
+  const { data, error } = await supabase
+    .from('suta_requests')
+    .select('*')
+    .eq('drill_event_id', drillEventId)
+    .eq('unit_id', activeUnitId())
+  if (error) throw error
+  return data as SutaRequest[]
+}

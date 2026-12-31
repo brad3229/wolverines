@@ -147,7 +147,7 @@ const SOLDIER_NAV: NavItem[] = [
   { to: '/soldier/calendar', label: 'Drill Dates', shortLabel: 'Drills', icon: <IconCalendar /> },
   { to: '/soldier/checkin', label: 'Check-In', icon: <IconCheckIn /> },
   { to: '/soldier/squad', label: 'My Platoon', icon: <IconPhone /> },
-  { to: '/soldier/suta', label: 'SUTA', icon: <IconSuta /> },
+  { to: '/soldier/suta', label: 'Missing Drill (SUTA)', shortLabel: 'SUTA', icon: <IconSuta /> },
   { to: '/soldier/pay-issues', label: 'Pay Issues', shortLabel: 'Pay', icon: <IconPay /> },
   { to: '/soldier/gear-requests', label: 'Gear Requests', shortLabel: 'Gear', icon: <IconGear /> },
   { to: '/soldier/tasks', label: 'Tasks', icon: <IconTasks /> },

@@ -12,8 +12,9 @@ import { errorMessage } from '../../lib/errors'
 import { useAuth } from '../../hooks/useAuth'
 import { DrillReminderPrompt } from '../../components/DrillReminders'
 import { InstallCard } from '../../components/InstallApp'
+import { CantMakeIt } from '../../components/CantMakeIt'
 import { LoadingScreen } from '../../components/LoadingScreen'
-import type { Attendance, DrillEvent, Soldier } from '../../types/database'
+import type { Attendance, DrillEvent, Soldier, SutaRequest } from '../../types/database'
 
 function monthDayLabel(dateStr: string) {
   const monthLabel = new Date(`${dateStr}T00:00:00`).toLocaleDateString('en-US', { month: 'short' }).toUpperCase()
@@ -29,6 +30,7 @@ export function Dashboard() {
   const [history, setHistory] = useState<AttendanceHistoryEntry[] | null>(null)
   const [rate, setRate] = useState<number | null>(null)
   const [nextEventRecord, setNextEventRecord] = useState<Attendance | null>(null)
+  const [sutaRequests, setSutaRequests] = useState<SutaRequest[]>([])
   const [loading, setLoading] = useState(true)
   const [notLinked, setNotLinked] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -50,6 +52,7 @@ export function Dashboard() {
           .then(([allEvents, editRequests, sutaRequests, attendance]) => {
             const eventData = allEvents.filter((e) => !e.cancelled_at)
             setEvents(eventData)
+            setSutaRequests(sutaRequests)
             setPendingTotal(
               editRequests.filter((r) => r.status === 'pending').length +
                 sutaRequests.filter((r) => r.status === 'pending').length,
@@ -179,6 +182,14 @@ export function Dashboard() {
         </Link>
       ) : (
         <p className="mb-6 text-sm text-ink-muted">No upcoming drills scheduled.</p>
+      )}
+      {nextEvent && (
+        <CantMakeIt
+          event={nextEvent}
+          request={sutaRequests.find((r) => r.drill_event_id === nextEvent.id)}
+          record={nextEventRecord}
+          className="-mt-3.5 mb-6"
+        />
       )}
 
       <h2 className="mb-2.5 font-display text-[15px] font-semibold tracking-wide text-ink-dim">ATTENDANCE HISTORY</h2>

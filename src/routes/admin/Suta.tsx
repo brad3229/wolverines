@@ -79,7 +79,13 @@ export function Suta() {
       notify({
         profileId: soldier?.profile_id,
         title: approve ? 'SUTA request approved' : 'SUTA request denied',
-        body: `${eventLabel(request.drill_event_id)}${approve ? ' — a make-up is still required.' : ''}`,
+        body: `${eventLabel(request.drill_event_id)}${
+          !approve
+            ? ''
+            : request.request_type === 'present_at_alt_location'
+              ? ' — a make-up is still required.'
+              : " — you're marked excused for that drill. A make-up is still required."
+        }`,
         link: '/soldier/suta',
       })
       refresh()

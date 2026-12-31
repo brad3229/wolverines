@@ -3,13 +3,15 @@ import { useParams } from 'react-router-dom'
 import { getDrillEvent, EVENT_TYPE_LABEL, formatEventDateRange, isEventOpenForCheckIn, googleMapsUrl } from '../../lib/drillEvents'
 import { getOwnSoldierRecord } from '../../lib/soldiers'
 import { listAttendanceForEvent, markAttendance, deleteAttendance } from '../../lib/attendance'
+import { listOwnSutaRequests } from '../../lib/sutaRequests'
+import { CantMakeIt } from '../../components/CantMakeIt'
 import { errorMessage } from '../../lib/errors'
 import { formatDate, todayLocalDateString } from '../../lib/dates'
 import { useAuth } from '../../hooks/useAuth'
 import { BackButton } from '../../components/BackButton'
 import { LoadingScreen } from '../../components/LoadingScreen'
 import { IconMapPin } from '../../components/icons'
-import type { Attendance, DrillEvent, Soldier } from '../../types/database'
+import type { Attendance, DrillEvent, Soldier, SutaRequest } from '../../types/database'
 
 export function CheckIn() {
   const { eventId } = useParams<{ eventId: string }>()
@@ -20,6 +22,7 @@ export function CheckIn() {
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [sutaRequest, setSutaRequest] = useState<SutaRequest | undefined>(undefined)
 
   useEffect(() => {
     if (!eventId || !session) return
@@ -34,9 +37,12 @@ export function CheckIn() {
       .then(([s, records]) => {
         setSoldier(s)
         setRecord(records.find((r) => r.soldier_id === s.id) ?? null)
+        listOwnSutaRequests(s.id)
+          .then((own) => setSutaRequest(own.find((r) => r.drill_event_id === eventId)))
+          // Only the "Can't make it?" button is lost.
+          .catch(() => {})
       })
       .catch((err) => setError(errorMessage(err, 'Failed to load check-in status')))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventId, session])
 
   async function handleCheckIn(checkInStatus: 'present' | 'late') {
@@ -86,6 +92,8 @@ export function CheckIn() {
     record?.status === 'late'
       ? { bg: 'bg-warn-bg', ink: 'text-warn-ink', label: 'RUNNING LATE' }
       : { bg: 'bg-good-bg', ink: 'text-good-ink', label: 'PRESENT' }
+  // Marked by cadre (or by an approved SUTA request), not a check-in.
+  const markedOff = record?.status === 'excused' || record?.status === 'absent'
 
   return (
     <div className="mx-auto max-w-[480px]">
@@ -139,7 +147,17 @@ export function CheckIn() {
         </dl>
       </div>
 
-      {!record && isOpen ? (
+      <CantMakeIt event={event} request={sutaRequest} record={record} className="mb-5" />
+
+      {markedOff && record ? (
+        <div className="rounded-xl border border-line bg-panel px-5 py-7 text-center">
+          <div className="mb-1 font-display text-lg font-semibold">
+            {record.status === 'excused' ? "YOU'RE EXCUSED" : 'MARKED ABSENT'}
+          </div>
+          {record.reason && <div className="text-sm text-ink-muted">{record.reason}</div>}
+          <div className="mt-3 text-xs text-ink-muted">Questions? Ask your chain of command.</div>
+        </div>
+      ) : !record && isOpen ? (
         <>
           <p className="mb-2 text-xs text-ink-muted">
             This reports your status to cadre — it becomes official once confirmed at drill.

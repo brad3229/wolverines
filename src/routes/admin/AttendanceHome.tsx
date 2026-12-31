@@ -3,6 +3,8 @@ import { listSoldiers } from '../../lib/soldiers'
 import { listDrillEvents, formatEventDateRange } from '../../lib/drillEvents'
 import { listAttendanceForEvent, markAttendance, deleteAttendance, attendanceRowClass } from '../../lib/attendance'
 import { AttendanceSummary } from '../../components/AttendanceSummary'
+import { AskedOffTag } from '../../components/AskedOffTag'
+import { useAskedOff } from '../../hooks/useAskedOff'
 import { SoldierAvatar } from '../../components/SoldierAvatar'
 import { PLATOONS, SQUADS } from '../../components/SoldierForm'
 import { IconNote } from '../../components/icons'
@@ -29,6 +31,7 @@ export function AttendanceHome() {
   const [pending, setPending] = useState<Set<string>>(new Set())
   const [error, setError] = useState<string | null>(null)
   const [noteModal, setNoteModal] = useState<{ name: string; reason: string } | null>(null)
+  const askedOff = useAskedOff(eventId)
 
   // Grouped platoon -> squad, each platoon its own section. Unassigned
   // platoons/squads get their own trailing group instead of being hidden.
@@ -223,6 +226,7 @@ export function AttendanceHome() {
                         <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
                           <SoldierAvatar soldier={soldier} className="h-7 w-7" />
                           {soldier.rank} {soldier.last_name}, {soldier.first_name}
+                          <AskedOffTag request={askedOff[soldier.id]} />
                           {isSelfReported && (
                             <span className="rounded-md bg-warn-bg px-2 py-0.5 text-[10px] font-bold tracking-wide text-warn-ink">
                               SELF-REPORTED

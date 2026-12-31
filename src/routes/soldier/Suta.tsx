@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { listDrillEvents, formatEventDateRange, EVENT_TYPE_LABEL } from '../../lib/drillEvents'
 import { getOwnSoldierRecord } from '../../lib/soldiers'
 import {
@@ -45,6 +46,8 @@ export function Suta() {
   const [events, setEvents] = useState<DrillEvent[]>([])
   const [requests, setRequests] = useState<SutaRequest[]>([])
   const [showForm, setShowForm] = useState(false)
+  // Set by the "Can't make it?" buttons on a drill: opens the form with that drill picked.
+  const [searchParams, setSearchParams] = useSearchParams()
   const [eventId, setEventId] = useState('')
   const [requestType, setRequestType] = useState<SutaRequestType | ''>('')
   const [reason, setReason] = useState('')
@@ -80,7 +83,18 @@ export function Suta() {
       const [s, e] = await Promise.all([getOwnSoldierRecord(session.user.id), listDrillEvents()])
       setSoldier(s)
       setEvents(e)
-      setRequests(await listOwnSutaRequests(s.id))
+      const own = await listOwnSutaRequests(s.id)
+      setRequests(own)
+      const wanted = searchParams.get('event')
+      if (wanted) {
+        const today = todayLocalDateString()
+        const open = e.some((ev) => ev.id === wanted && ev.end_date >= today && !ev.cancelled_at)
+        if (open && !own.some((r) => r.drill_event_id === wanted)) {
+          setEventId(wanted)
+          setShowForm(true)
+        }
+        setSearchParams({}, { replace: true })
+      }
     } catch {
       setNotLinked(true)
     } finally {
@@ -231,8 +245,8 @@ export function Suta() {
         </button>
       </div>
       <p className="mb-5 text-[13px] text-ink-muted">
-        Can't make a drill or Annual Training? Submit a request explaining why — your chain of command will review it.
-        Approved requests still require a make-up.
+        Can&rsquo;t make a drill or Annual Training? Tell your chain of command here. Pick the drill, pick a type, and
+        say why. If it&rsquo;s approved, you&rsquo;re marked excused for that drill. You&rsquo;ll still need to make up the time.
       </p>
 
       {showForm && (
