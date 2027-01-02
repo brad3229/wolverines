@@ -164,6 +164,8 @@ export function ProfileSheet({ open, onClose, editTo, settingsTo, unreadCount, o
 
           {tab === 'main' ? (
             <div className="mt-4 flex flex-col gap-3">
+              {/* Keyed on open so it's hidden again every time the card opens. */}
+              {soldier?.dod_id && <Edipi key={String(open)} value={soldier.dod_id} />}
               {soldier && (
                 <Card>
                   <Fact label="Date of Rank" value={soldier.date_of_rank ? formatDate(soldier.date_of_rank) : null} />
@@ -284,6 +286,45 @@ function Chip({ children }: { children: ReactNode }) {
 
 function Card({ children }: { children: ReactNode }) {
   return <div className="divide-y divide-line-soft rounded-2xl bg-surface-raised px-4 py-1">{children}</div>
+}
+
+// Soldiers forget their EDIPI all the time. Hidden until tapped, in case someone is
+// looking over their shoulder; Copy puts it straight onto the clipboard for forms.
+function Edipi({ value }: { value: string }) {
+  const [shown, setShown] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const digits = value.replace(/\s/g, '')
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(digits)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      setShown(true)
+    }
+  }
+
+  return (
+    <div className="rounded-2xl bg-surface-raised px-4 py-3.5">
+      <div className="text-sm font-semibold text-ink">EDIPI / DoD ID</div>
+      <div className="text-xs text-ink-muted">The 10-digit number on the back of your CAC.</div>
+      <div className="mt-2 flex items-center gap-2">
+        <span className="flex-1 font-mono text-[22px] font-bold tracking-[0.12em] text-ink">
+          {shown ? digits : `•••••• ${digits.slice(-4)}`}
+        </span>
+        <button
+          onClick={() => setShown((v) => !v)}
+          className="rounded-lg bg-neutral-bg px-3 py-2 text-xs font-bold tracking-wide text-neutral-ink"
+        >
+          {shown ? 'HIDE' : 'SHOW'}
+        </button>
+        <button onClick={copy} className="rounded-lg bg-accent px-3 py-2 text-xs font-bold tracking-wide text-accent-ink">
+          {copied ? 'COPIED' : 'COPY'}
+        </button>
+      </div>
+    </div>
+  )
 }
 
 function Fact({ label, value }: { label: string; value: string | null }) {
