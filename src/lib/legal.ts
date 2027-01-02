@@ -13,8 +13,11 @@ export const LEGAL_TITLE: Record<LegalDoc, string> = {
   credits: 'Credits',
 }
 
-// Where privacy questions and data requests go.
-export const LEGAL_CONTACT_EMAIL = 'CONTACT_EMAIL_PENDING'
+// Where privacy questions and data requests go. Set at build time from the
+// VITE_LEGAL_CONTACT_EMAIL secret (see deploy.yml), so the address lives on the
+// published pages but never in this public repository. Null when unset: the documents
+// then point people to their unit admin instead.
+export const LEGAL_CONTACT_EMAIL: string | null = import.meta.env.VITE_LEGAL_CONTACT_EMAIL?.trim() || null
 
 export async function acceptTerms() {
   const { error } = await supabase.rpc('accept_terms', { p_version: LEGAL_VERSION })

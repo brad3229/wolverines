@@ -23,11 +23,14 @@ function L({ items }: { items: ReactNode[] }) {
   )
 }
 
-const Contact = () => (
-  <a href={`mailto:${LEGAL_CONTACT_EMAIL}`} className="font-semibold text-accent-soft-ink underline">
-    {LEGAL_CONTACT_EMAIL}
-  </a>
-)
+const Contact = () =>
+  LEGAL_CONTACT_EMAIL ? (
+    <a href={`mailto:${LEGAL_CONTACT_EMAIL}`} className="font-semibold text-accent-soft-ink underline">
+      {LEGAL_CONTACT_EMAIL}
+    </a>
+  ) : (
+    <>the ATLAS administrator, through your unit admin</>
+  )
 
 function Effective() {
   return <p className="mb-4 text-xs text-ink-muted">Effective {LEGAL_EFFECTIVE}</p>
@@ -163,7 +166,7 @@ export function PrivacyPolicy() {
             admins) or in your phone&rsquo;s settings.
           </>,
           <>
-            <strong className="text-ink">Get a copy of your information, or have it deleted:</strong> email <Contact />.
+            <strong className="text-ink">Get a copy of your information, or have it deleted:</strong> contact <Contact />.
           </>,
         ]}
       />
