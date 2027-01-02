@@ -108,6 +108,10 @@ export interface DrillEvent {
   end_time: string | null
   location: string | null
   notes: string | null
+  // From the drill letter: shown to Soldiers on the drill, and in the night-before reminder.
+  uniform: string | null
+  bring_items: string | null
+  schedule: string | null
   cancelled_at: string | null
   created_by: string | null
   created_at: string

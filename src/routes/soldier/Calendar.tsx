@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { listDrillEvents, isEventOpenForCheckIn, formatEventDateRange, googleMapsUrl } from '../../lib/drillEvents'
+import { listDrillEvents, isEventOpenForCheckIn, formatEventDateRange, googleMapsUrl, militaryTime } from '../../lib/drillEvents'
 import { getOwnSoldierRecord } from '../../lib/soldiers'
 import { listAttendanceForSoldier, attendanceBadge } from '../../lib/attendance'
 import { errorMessage } from '../../lib/errors'
@@ -65,7 +65,7 @@ export function SoldierCalendar() {
                 <p className={`text-sm font-semibold ${event.cancelled_at ? 'text-ink-muted line-through' : ''}`}>{event.title}</p>
                 <p className="text-xs text-ink-muted">
                   {formatEventDateRange(event)}
-                  {event.start_time ? ` · ${event.start_time}` : ''}
+                  {event.start_time ? ` · ${militaryTime(event.start_time)}` : ''}
                   {event.location && ' · '}
                   {event.location && (
                     <button

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { listDrillEvents, createDrillEvent, EVENT_TYPE_LABEL, formatEventDateRange, googleMapsUrl } from '../../lib/drillEvents'
+import { listDrillEvents, createDrillEvent, EVENT_TYPE_LABEL, formatEventDateRange, googleMapsUrl, lastDrillWithDetails, militaryTime } from '../../lib/drillEvents'
 import { EventForm, eventFormValuesToPayload } from '../../components/EventForm'
 import { errorMessage } from '../../lib/errors'
 import { todayLocalDateString } from '../../lib/dates'
@@ -53,6 +53,7 @@ export function Calendar() {
         <div className="mb-6 rounded-xl border border-line bg-panel p-4 sm:p-6">
           <EventForm
             submitLabel="Create Event"
+            copySource={lastDrillWithDetails(events)}
             onSubmit={async (values) => {
               await createDrillEvent(eventFormValuesToPayload(values))
               setShowForm(false)
@@ -118,7 +119,7 @@ function EventGroup({
                 </p>
                 <p className="text-xs text-ink-muted">
                   {formatEventDateRange(event)}
-                  {event.start_time ? ` · ${event.start_time}` : ''}
+                  {event.start_time ? ` · ${militaryTime(event.start_time)}` : ''}
                   {event.location && ' · '}
                   {event.location && (
                     <button

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getOwnSoldierRecord } from '../../lib/soldiers'
-import { listDrillEvents, formatEventDateRange, isEventOpenForCheckIn } from '../../lib/drillEvents'
+import { listDrillEvents, formatEventDateRange, isEventOpenForCheckIn, militaryTime } from '../../lib/drillEvents'
 import { listOwnEditRequests } from '../../lib/editRequests'
 import { listOwnSutaRequests } from '../../lib/sutaRequests'
 import { getAttendanceHistory, attendanceBadge, listAttendanceForEvent } from '../../lib/attendance'
@@ -165,6 +165,16 @@ export function Dashboard() {
           <div className="min-w-0 flex-1">
             <div className="text-sm font-semibold">{nextEvent.title}</div>
             <div className="text-xs text-ink-muted">{formatEventDateRange(nextEvent)}</div>
+            {(nextEvent.start_time || nextEvent.uniform) && (
+              <div className="mt-0.5 text-xs font-semibold text-ink-dim">
+                {[nextEvent.start_time && `Report ${militaryTime(nextEvent.start_time)}`, nextEvent.uniform]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </div>
+            )}
+            {(nextEvent.bring_items || nextEvent.schedule) && (
+              <div className="mt-0.5 text-[11px] text-accent-soft-ink">Tap for what to bring and the schedule</div>
+            )}
           </div>
           {nextEventRecord ? (
             <span

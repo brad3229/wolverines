@@ -1,7 +1,18 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { listSoldiers } from '../../lib/soldiers'
-import { getDrillEvent, updateDrillEvent, setDrillEventCancelled, EVENT_TYPE_LABEL, formatEventDateRange, googleMapsUrl } from '../../lib/drillEvents'
+import {
+  getDrillEvent,
+  updateDrillEvent,
+  setDrillEventCancelled,
+  EVENT_TYPE_LABEL,
+  formatEventDateRange,
+  googleMapsUrl,
+  lastDrillWithDetails,
+  listDrillEvents,
+  militaryTime,
+} from '../../lib/drillEvents'
+import { DrillDetails } from '../../components/DrillDetails'
 import { listAttendanceForEvent, markAttendance, deleteAttendance, attendanceRowClass } from '../../lib/attendance'
 import { AskedOffTag } from '../../components/AskedOffTag'
 import { useAskedOff } from '../../hooks/useAskedOff'
@@ -32,6 +43,14 @@ export function AttendancePage() {
   const navigate = useNavigate()
   const [event, setEvent] = useState<DrillEvent | null>(null)
   const [editing, setEditing] = useState(false)
+  // For "Copy from last drill" while editing. Loaded only when editing starts.
+  const [copySource, setCopySource] = useState<DrillEvent | null>(null)
+  useEffect(() => {
+    if (!editing) return
+    listDrillEvents()
+      .then((all) => setCopySource(lastDrillWithDetails(all, eventId)))
+      .catch(() => setCopySource(null))
+  }, [editing, eventId])
   const [confirmingCancel, setConfirmingCancel] = useState(false)
   const [restoring, setRestoring] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
@@ -235,6 +254,7 @@ export function AttendancePage() {
         {editing ? (
           <EventForm
             initial={event}
+            copySource={copySource}
             submitLabel="Save Changes"
             onSubmit={async (values) => {
               if (!eventId) return
@@ -252,7 +272,7 @@ export function AttendancePage() {
             {event.start_time && (
               <div>
                 <dt className="text-[13px] font-semibold tracking-wide text-ink-dim">FIRST FORMATION</dt>
-                <dd className="text-lg font-semibold">{event.start_time}</dd>
+                <dd className="text-lg font-semibold">{militaryTime(event.start_time)}</dd>
               </div>
             )}
             {event.location && (
@@ -280,6 +300,8 @@ export function AttendancePage() {
           </dl>
         )}
       </div>
+
+      {!editing && <DrillDetails event={event} />}
 
       <h2 className="mb-2.5 font-display text-[15px] font-semibold tracking-wide text-ink-dim">ATTENDANCE</h2>
       {error && <p className="mb-2 text-sm text-bad-ink">{error}</p>}

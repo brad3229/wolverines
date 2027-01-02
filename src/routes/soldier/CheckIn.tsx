@@ -1,6 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { getDrillEvent, EVENT_TYPE_LABEL, formatEventDateRange, isEventOpenForCheckIn, googleMapsUrl } from '../../lib/drillEvents'
+import {
+  getDrillEvent,
+  EVENT_TYPE_LABEL,
+  formatEventDateRange,
+  isEventOpenForCheckIn,
+  googleMapsUrl,
+  militaryTime,
+} from '../../lib/drillEvents'
+import { DrillDetails } from '../../components/DrillDetails'
 import { getOwnSoldierRecord } from '../../lib/soldiers'
 import { listAttendanceForEvent, markAttendance, deleteAttendance } from '../../lib/attendance'
 import { listOwnSutaRequests } from '../../lib/sutaRequests'
@@ -119,7 +127,7 @@ export function CheckIn() {
           {event.start_time && (
             <div>
               <dt className="text-[13px] font-semibold tracking-wide text-ink-dim">FIRST FORMATION</dt>
-              <dd className="text-lg font-semibold">{event.start_time}</dd>
+              <dd className="text-lg font-semibold">{militaryTime(event.start_time)}</dd>
             </div>
           )}
           {event.location && (
@@ -146,6 +154,8 @@ export function CheckIn() {
           )}
         </dl>
       </div>
+
+      {!event.cancelled_at && <DrillDetails event={event} />}
 
       <CantMakeIt event={event} request={sutaRequest} record={record} className="mb-5" />
 

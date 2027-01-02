@@ -30,9 +30,18 @@ Deno.serve(async (req) => {
 
   const supabase = createClient(Deno.env.get('SUPABASE_URL')!, JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS')!).default)
 
-  // Find drill events starting exactly 7 days from today
+  // Two scheduled jobs call this: 13:00 UTC with {} (drills a week out) and 23:00 UTC
+  // with {"days": 1} (drills tomorrow). Both run while the UTC date is still today's
+  // date in Eastern time, so UTC date math gives the right day.
+  let days = 7
+  try {
+    const body = await req.json()
+    if (body?.days === 1) days = 1
+  } catch {
+    // No body: the weekly reminder.
+  }
   const target = new Date()
-  target.setDate(target.getDate() + 7)
+  target.setUTCDate(target.getUTCDate() + days)
   const targetDate = target.toISOString().split('T')[0]
 
   const { data: events, error: eventsError } = await supabase
@@ -101,11 +110,21 @@ Deno.serve(async (req) => {
       month: 'short',
       day: 'numeric',
     })
-    const bodyParts = [dateStr, event.location, event.start_time ? `Report at ${event.start_time}` : null]
+    // "07:00:00" -> "0700", how the unit writes it.
+    const report = event.start_time ? String(event.start_time).slice(0, 5).replace(':', '') : null
+    const bodyParts =
+      days === 1
+        ? [
+            report ? `Report ${report}` : null,
+            event.location,
+            event.uniform ? `Wear: ${event.uniform}` : null,
+            event.bring_items ? 'Check what to bring in ATLAS' : null,
+          ]
+        : [dateStr, event.location, report ? `Report at ${report}` : null]
     const payload = JSON.stringify({
-      title: `Drill in 7 days — ${event.title}`,
+      title: days === 1 ? `Drill tomorrow — ${event.title}` : `Drill in 7 days — ${event.title}`,
       body: bodyParts.filter(Boolean).join(' · '),
-      url: '/wolverines/calendar',
+      url: '/wolverines/',
     })
 
     for (const sub of subscriptions) {
