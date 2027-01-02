@@ -9,6 +9,7 @@ import { IconPasskey } from '../components/icons'
 import { SplashLogo } from '../components/SignInReveal'
 import { signOut } from '../lib/pushNotifications'
 import { hasLeftAUnit } from '../lib/activeUnit'
+import { LegalLinks } from './Legal'
 
 // Minimum time the splash holds -- before handing off to the sign-in form, and
 // again after signing in -- so the logo animation always gets to play out even
@@ -205,6 +206,7 @@ export function Login({ onEnterApp }: { onEnterApp: () => void }) {
             Forgot password?
           </button>
         )}
+        <LegalLinks className="mt-4" />
       </form>
     </div>
   )

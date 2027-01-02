@@ -7,6 +7,8 @@ import { passwordRequirements } from '../lib/password'
 import type { InviteLink } from '../lib/invite'
 import { isAndroid, isInstalled, isIos } from '../lib/install'
 import { AppPicture, InstallSteps } from './InstallApp'
+import { AgreeCheckbox } from './AgreeCheckbox'
+import { acceptTerms } from '../lib/legal'
 
 type Step = 'name' | 'password' | '2fa' | 'changed' | 'install' | 'not-me' | 'expired'
 
@@ -82,6 +84,8 @@ export function AcceptInvite({ invite, onDone }: { invite: InviteLink; onDone: (
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [code, setCode] = useState('')
+  // New accounts agree to the Terms and Privacy Policy here; resets already did.
+  const [agreed, setAgreed] = useState(false)
 
   const isReset = invite.type === 'recovery'
   const requirements = passwordRequirements(password)
@@ -108,6 +112,8 @@ export function AcceptInvite({ invite, onDone }: { invite: InviteLink; onDone: (
       return
     }
     writeVerified(null)
+    // If this save fails, they're asked again on the agree screen after signing in.
+    if (!isReset) await acceptTerms().catch(() => {})
     window.history.replaceState(null, '', window.location.pathname)
     if (isInstalled() || !(isIos() || isAndroid())) onDone()
     else setStep(isReset ? 'changed' : 'install')
@@ -278,12 +284,17 @@ export function AcceptInvite({ invite, onDone }: { invite: InviteLink; onDone: (
             </li>
           ))}
         </ul>
+        {!isReset && (
+          <div className="mb-5">
+            <AgreeCheckbox checked={agreed} onChange={setAgreed} />
+          </div>
+        )}
         {error && (
           <p role="alert" className="mb-4 text-base font-semibold text-bad-ink">
             {error}
           </p>
         )}
-        <button type="submit" disabled={!ready || saving} className={BIG_BUTTON}>
+        <button type="submit" disabled={!ready || saving || (!isReset && !agreed)} className={BIG_BUTTON}>
           {saving ? 'SAVING...' : 'SAVE'}
         </button>
       </form>

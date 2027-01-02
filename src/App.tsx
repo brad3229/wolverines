@@ -8,6 +8,8 @@ import { MfaChallenge } from './components/MfaChallenge'
 import { MfaEnrollmentRequired } from './components/MfaEnrollmentRequired'
 import { SetPassword } from './components/SetPassword'
 import { AcceptInvite } from './components/AcceptInvite'
+import { TermsGate } from './components/TermsGate'
+import { LegalPage } from './routes/Legal'
 import { LoadingScreen } from './components/LoadingScreen'
 import { SignInReveal } from './components/SignInReveal'
 import { initialAuthFlowType, initialInvite } from './lib/authFlow'
@@ -217,6 +219,15 @@ function App() {
     )
   }
 
+  // Signed in and in a unit, but hasn't agreed to the current Privacy Policy and Terms.
+  if (auth.session && auth.role && auth.termsAccepted === false) {
+    return (
+      <AuthContext.Provider value={auth}>
+        <TermsGate firstTime={!auth.termsEverAccepted} onAccepted={auth.markTermsAccepted} />
+      </AuthContext.Provider>
+    )
+  }
+
   return (
     <AuthContext.Provider value={auth}>
       {revealing && <SignInReveal onDone={endReveal} />}
@@ -229,6 +240,9 @@ function App() {
               wait for that hash to be consumed before anything touches the URL. */}
           <Route path="/" element={<Login onEnterApp={startReveal} />} />
           <Route path="/login" element={<Login onEnterApp={startReveal} />} />
+          <Route path="/privacy" element={<LegalPage doc="privacy" />} />
+          <Route path="/terms" element={<LegalPage doc="terms" />} />
+          <Route path="/credits" element={<LegalPage doc="credits" />} />
 
           <Route
             path="/admin/dashboard"

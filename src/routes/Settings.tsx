@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { signOut } from '../lib/pushNotifications'
 import { useAuth } from '../hooks/useAuth'
 import { AvatarUploader } from '../components/AvatarUploader'
@@ -106,6 +107,22 @@ export function Settings() {
           </div>
         </>
       )}
+
+      <h2 className="mb-2.5 font-display text-sm font-semibold tracking-wide text-ink-dim">LEGAL</h2>
+      <div className="mb-6 divide-y divide-line-soft rounded-xl border border-line bg-panel">
+        {(
+          [
+            ['/privacy', 'Privacy Policy'],
+            ['/terms', 'Terms of Use'],
+            ['/credits', 'Credits (open-source licenses)'],
+          ] as const
+        ).map(([to, label]) => (
+          <Link key={to} to={to} className="flex items-center justify-between px-4 py-3 text-sm text-ink hover:bg-line-soft">
+            {label}
+            <span className="text-ink-muted">›</span>
+          </Link>
+        ))}
+      </div>
 
       <h2 className="mb-2.5 font-display text-sm font-semibold tracking-wide text-ink-dim">ACCOUNT</h2>
       <div className="rounded-xl border border-line bg-panel p-1.5">

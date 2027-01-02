@@ -12,6 +12,7 @@ import { getOwnSoldierRecord } from '../lib/soldiers'
 import { jwtAmrMethods } from '../lib/jwt'
 import { listMyUnits, pickActiveUnit, reloadForUnitChange, setActiveUnit, type MyUnit } from '../lib/activeUnit'
 import { isSuperAdmin } from '../lib/units'
+import { getAcceptedTermsVersion, LEGAL_VERSION } from '../lib/legal'
 import type { UserRole, Notification, Soldier } from '../types/database'
 
 interface AuthState {
@@ -23,6 +24,12 @@ interface AuthState {
   unit: MyUnit | null
   // Can manage units (the Units page). Says nothing about access inside any unit.
   isSuperAdmin: boolean
+  // Has agreed to the current Privacy Policy and Terms. Null while checking. A failed
+  // check counts as agreed, so a blip never locks anyone out; they're asked next time.
+  termsAccepted: boolean | null
+  // The version they last agreed to, if any: tells "first time" from "updated".
+  termsEverAccepted: boolean
+  markTermsAccepted: () => void
   soldier: Soldier | null
   refreshSoldier: () => void
   loading: boolean
@@ -51,6 +58,9 @@ export const AuthContext = createContext<AuthState>({
   units: [],
   unit: null,
   isSuperAdmin: false,
+  termsAccepted: null,
+  termsEverAccepted: false,
+  markTermsAccepted: () => {},
   soldier: null,
   refreshSoldier: () => {},
   loading: true,
@@ -83,6 +93,8 @@ export function useAuthState(): AuthState {
   const [units, setUnits] = useState<MyUnit[]>([])
   const [unit, setUnit] = useState<MyUnit | null>(null)
   const [superAdmin, setSuperAdmin] = useState(false)
+  const [acceptedVersion, setAcceptedVersion] = useState<string | null | undefined>(undefined)
+  const [termsCheckFailed, setTermsCheckFailed] = useState(false)
   const [soldier, setSoldier] = useState<Soldier | null>(null)
   const [loading, setLoading] = useState(true)
   const [needsMfaChallenge, setNeedsMfaChallenge] = useState(false)
@@ -212,6 +224,26 @@ export function useAuthState(): AuthState {
     }
   }, [session])
 
+  useEffect(() => {
+    setAcceptedVersion(undefined)
+    setTermsCheckFailed(false)
+    if (!session) return
+    let active = true
+    getAcceptedTermsVersion(session.user.id)
+      .then((v) => active && setAcceptedVersion(v))
+      .catch(() => {
+        if (!active) return
+        setTermsCheckFailed(true)
+        setAcceptedVersion(null)
+      })
+    return () => {
+      active = false
+    }
+  }, [session])
+
+  const markTermsAccepted = useCallback(() => setAcceptedVersion(LEGAL_VERSION), [])
+  const termsAccepted = acceptedVersion === undefined ? null : termsCheckFailed || acceptedVersion === LEGAL_VERSION
+
   // Lives here (not per-page) so the mobile profile banner in Layout has a name/rank to
   // show without re-fetching on every route change -- Layout remounts per <Route>. Silently
   // null for accounts with no linked Soldier row (e.g. an admin who hasn't self-linked).
@@ -334,6 +366,9 @@ export function useAuthState(): AuthState {
     units,
     unit,
     isSuperAdmin: superAdmin,
+    termsAccepted,
+    termsEverAccepted: !!acceptedVersion,
+    markTermsAccepted,
     soldier,
     refreshSoldier,
     loading,
