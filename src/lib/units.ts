@@ -123,3 +123,40 @@ export async function declineJoinRequest(id: string) {
   const { error } = await supabase.rpc('decline_join_request', { p_request_id: id })
   if (error) throw error
 }
+
+// A unit's UIC and address, for forms. Everyone in the unit can read it; its admins edit it.
+export interface UnitInfo {
+  uic: string | null
+  street_address: string | null
+  city: string | null
+  state: string | null
+  zip_code: string | null
+}
+
+export async function getUnitInfo(unitId: string) {
+  const { data, error } = await supabase
+    .from('units')
+    .select('uic, street_address, city, state, zip_code')
+    .eq('id', unitId)
+    .single()
+  if (error) throw error
+  return data as UnitInfo
+}
+
+export async function updateUnitInfo(unitId: string, info: UnitInfo) {
+  const { error } = await supabase.rpc('update_unit_info', {
+    p_unit_id: unitId,
+    p_uic: info.uic ?? '',
+    p_street_address: info.street_address ?? '',
+    p_city: info.city ?? '',
+    p_state: info.state ?? '',
+    p_zip_code: info.zip_code ?? '',
+  })
+  if (error) throw error
+}
+
+// One line for forms and maps, e.g. "2412 Infantry Rd, Wilmington, NC 28405".
+export function unitAddressLine(info: UnitInfo) {
+  const cityLine = [info.city, [info.state, info.zip_code].filter(Boolean).join(' ')].filter(Boolean).join(', ')
+  return [info.street_address, cityLine].filter(Boolean).join(', ')
+}

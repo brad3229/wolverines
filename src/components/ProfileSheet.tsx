@@ -3,6 +3,8 @@ import type { ReactNode, TouchEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { switchActiveUnit } from '../lib/activeUnit'
+import { getUnitInfo, unitAddressLine, type UnitInfo } from '../lib/units'
+import { googleMapsUrl } from '../lib/drillEvents'
 import { listRecentNotifications } from '../lib/notifications'
 import { signOut } from '../lib/pushNotifications'
 import { formatDate } from '../lib/dates'
@@ -42,6 +44,7 @@ export function ProfileSheet({ open, onClose, editTo, settingsTo, unreadCount, o
   // Undefined while loading, null when there's none on record.
   const [lastAft, setLastAft] = useState<AftTest | null | undefined>(undefined)
   const [lastQual, setLastQual] = useState<WeaponsQualification | null | undefined>(undefined)
+  const [unitInfo, setUnitInfo] = useState<UnitInfo | null>(null)
   const [dragY, setDragY] = useState(0)
   const [installOpen, setInstallOpen] = useState(false)
   const dragStart = useRef<number | null>(null)
@@ -59,6 +62,17 @@ export function ProfileSheet({ open, onClose, editTo, settingsTo, unreadCount, o
       active = false
     }
   }, [open, session])
+
+  useEffect(() => {
+    if (!open || !unit) return
+    let active = true
+    getUnitInfo(unit.id)
+      .then((info) => active && setUnitInfo(info))
+      .catch(() => active && setUnitInfo(null))
+    return () => {
+      active = false
+    }
+  }, [open, unit])
 
   useEffect(() => {
     if (!open || !soldier) return
@@ -191,6 +205,13 @@ export function ProfileSheet({ open, onClose, editTo, settingsTo, unreadCount, o
             <div className="mt-4 flex flex-col gap-3">
               {/* Keyed on open so it's hidden again every time the card opens. */}
               {soldier?.dod_id && <Edipi key={String(open)} value={soldier.dod_id} />}
+              {unit && (
+                <UnitInfoBox
+                  name={unit.name}
+                  info={unitInfo}
+                  onAdd={role === 'admin' ? () => go(settingsTo) : null}
+                />
+              )}
               {soldier && (
                 <Card>
                   <Fact label="Date of Rank" value={soldier.date_of_rank ? formatDate(soldier.date_of_rank) : null} />
@@ -370,6 +391,59 @@ function Chip({ children }: { children: ReactNode }) {
 
 function Card({ children }: { children: ReactNode }) {
   return <div className="divide-y divide-line-soft rounded-2xl bg-surface-raised px-4 py-1">{children}</div>
+}
+
+// The unit's UIC and address, for forms. Admins see a prompt to fill it in if it's empty;
+// Soldiers see nothing until it is.
+function UnitInfoBox({ name, info, onAdd }: { name: string; info: UnitInfo | null; onAdd: (() => void) | null }) {
+  const [copied, setCopied] = useState<'uic' | 'address' | null>(null)
+  const address = info ? unitAddressLine(info) : ''
+
+  if (!info?.uic && !address) {
+    if (!onAdd) return null
+    return (
+      <button onClick={onAdd} className="rounded-2xl bg-surface-raised px-4 py-3.5 text-left text-sm">
+        <span className="block font-semibold text-ink">Add your unit&rsquo;s UIC and address</span>
+        <span className="block text-xs text-ink-muted">So everyone in {name} has it for forms. Tap to go to Settings.</span>
+      </button>
+    )
+  }
+
+  async function copy(what: 'uic' | 'address', text: string) {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(what)
+      setTimeout(() => setCopied(null), 2000)
+    } catch {
+      // Still readable on screen.
+    }
+  }
+
+  return (
+    <div className="rounded-2xl bg-surface-raised px-4 py-3.5">
+      <div className="text-sm font-semibold text-ink">{name}</div>
+      {info?.uic && (
+        <div className="mt-2 flex items-center gap-2">
+          <span className="w-12 flex-shrink-0 text-xs text-ink-muted">UIC</span>
+          <span className="flex-1 font-mono text-[20px] font-bold tracking-[0.12em] text-ink">{info.uic}</span>
+          <button onClick={() => copy('uic', info.uic as string)} className="rounded-lg bg-accent px-3 py-2 text-xs font-bold tracking-wide text-accent-ink">
+            {copied === 'uic' ? 'COPIED' : 'COPY'}
+          </button>
+        </div>
+      )}
+      {address && (
+        <div className="mt-2 flex items-center gap-2">
+          <span className="w-12 flex-shrink-0 text-xs text-ink-muted">Address</span>
+          <a href={googleMapsUrl(address)} target="_blank" rel="noopener noreferrer" className="flex-1 text-sm font-medium text-accent-soft-ink">
+            {address}
+          </a>
+          <button onClick={() => copy('address', address)} className="rounded-lg bg-neutral-bg px-3 py-2 text-xs font-bold tracking-wide text-neutral-ink">
+            {copied === 'address' ? 'COPIED' : 'COPY'}
+          </button>
+        </div>
+      )}
+    </div>
+  )
 }
 
 // Soldiers forget their EDIPI all the time. Hidden until tapped, in case someone is
