@@ -6,7 +6,15 @@ import { switchActiveUnit } from '../lib/activeUnit'
 import { listRecentNotifications } from '../lib/notifications'
 import { signOut } from '../lib/pushNotifications'
 import { formatDate } from '../lib/dates'
-import type { Notification } from '../types/database'
+import { CAC_WARNING_DAYS, ETS_WARNING_DAYS, daysUntil, flagForDate } from '../lib/expirations'
+import { AFT_RESULT_LABEL, AFT_WARNING_DAYS, aftDueDate, listAftTestsForSoldier } from '../lib/aft'
+import {
+  WEAPONS_QUAL_RATING_LABEL,
+  WEAPONS_QUAL_WARNING_DAYS,
+  listWeaponsQualificationsForSoldier,
+  weaponsQualDueDate,
+} from '../lib/weaponsQual'
+import type { AftTest, Notification, WeaponsQualification } from '../types/database'
 import { IconBell, IconClose, IconPencil, IconSettings, IconSignOut, IconSwap } from './icons'
 import { InstallSheet } from './InstallApp'
 import { canInstall, canPromptInstall, promptInstall } from '../lib/install'
@@ -31,6 +39,9 @@ export function ProfileSheet({ open, onClose, editTo, settingsTo, unreadCount, o
   const navigate = useNavigate()
   const [tab, setTab] = useState<'main' | 'activity'>('main')
   const [activity, setActivity] = useState<Notification[] | null>(null)
+  // Undefined while loading, null when there's none on record.
+  const [lastAft, setLastAft] = useState<AftTest | null | undefined>(undefined)
+  const [lastQual, setLastQual] = useState<WeaponsQualification | null | undefined>(undefined)
   const [dragY, setDragY] = useState(0)
   const [installOpen, setInstallOpen] = useState(false)
   const dragStart = useRef<number | null>(null)
@@ -48,6 +59,20 @@ export function ProfileSheet({ open, onClose, editTo, settingsTo, unreadCount, o
       active = false
     }
   }, [open, session])
+
+  useEffect(() => {
+    if (!open || !soldier) return
+    let active = true
+    listAftTestsForSoldier(soldier.id)
+      .then((rows) => active && setLastAft(rows[0] ?? null))
+      .catch(() => active && setLastAft(null))
+    listWeaponsQualificationsForSoldier(soldier.id)
+      .then((rows) => active && setLastQual(rows[0] ?? null))
+      .catch(() => active && setLastQual(null))
+    return () => {
+      active = false
+    }
+  }, [open, soldier])
 
   // Escape closes it too (keyboard users).
   useEffect(() => {
@@ -169,8 +194,67 @@ export function ProfileSheet({ open, onClose, editTo, settingsTo, unreadCount, o
               {soldier && (
                 <Card>
                   <Fact label="Date of Rank" value={soldier.date_of_rank ? formatDate(soldier.date_of_rank) : null} />
-                  <Fact label="ETS" value={soldier.ets_date ? formatDate(soldier.ets_date) : null} />
-                  <Fact label="CAC Expires" value={soldier.cac_expiration_date ? formatDate(soldier.cac_expiration_date) : null} />
+                  <DateFact label="ETS" date={soldier.ets_date} warnDays={ETS_WARNING_DAYS} pastWord="passed" />
+                  <DateFact label="CAC Expires" date={soldier.cac_expiration_date} warnDays={CAC_WARNING_DAYS} pastWord="expired" />
+                </Card>
+              )}
+              {soldier && lastAft !== undefined && lastQual !== undefined && (
+                <Card>
+                  {lastAft ? (
+                    <>
+                      <Fact
+                        label="Last AFT"
+                        value={[
+                          lastAft.total_points != null ? `${lastAft.total_points} pts` : null,
+                          lastAft.overall_result ? AFT_RESULT_LABEL[lastAft.overall_result] : null,
+                          formatDate(lastAft.test_date),
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                        tone={lastAft.overall_result === 'nogo' ? 'bad' : undefined}
+                      />
+                      <DateFact label="Next AFT Due" date={aftDueDate(lastAft.test_date)} warnDays={AFT_WARNING_DAYS} pastWord="overdue" />
+                    </>
+                  ) : (
+                    <Fact label="Last AFT" value="None on record" />
+                  )}
+                  {lastQual ? (
+                    <>
+                      <Fact
+                        label="Last Weapons Qual"
+                        value={[
+                          lastQual.qualification_rating ? WEAPONS_QUAL_RATING_LABEL[lastQual.qualification_rating] : null,
+                          lastQual.weapon_type,
+                          formatDate(lastQual.qual_date),
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                        tone={lastQual.qualification_rating === 'unqualified' ? 'bad' : undefined}
+                      />
+                      <DateFact
+                        label="Next Qual Due"
+                        date={weaponsQualDueDate(lastQual.qual_date)}
+                        warnDays={WEAPONS_QUAL_WARNING_DAYS}
+                        pastWord="overdue"
+                      />
+                    </>
+                  ) : (
+                    <Fact label="Last Weapons Qual" value="None on record" />
+                  )}
+                </Card>
+              )}
+              {soldier && (soldier.blood_type || soldier.emergency_contact_name) && (
+                <Card>
+                  <Fact label="Blood Type" value={soldier.blood_type} />
+                  <Fact
+                    label="Emergency Contact"
+                    value={
+                      soldier.emergency_contact_name
+                        ? [soldier.emergency_contact_name, soldier.emergency_contact_relationship].filter(Boolean).join(' · ')
+                        : null
+                    }
+                  />
+                  <Fact label="Their Phone" value={soldier.emergency_contact_phone} />
                 </Card>
               )}
               <Card>
@@ -327,13 +411,46 @@ function Edipi({ value }: { value: string }) {
   )
 }
 
-function Fact({ label, value }: { label: string; value: string | null }) {
+const TONE_TEXT = { warn: 'text-warn-ink', bad: 'text-bad-ink' } as const
+
+function Fact({
+  label,
+  value,
+  tone,
+  note,
+}: {
+  label: string
+  value: string | null
+  tone?: 'warn' | 'bad'
+  note?: string
+}) {
   if (!value) return null
   return (
     <div className="flex items-center justify-between gap-3 py-2.5 text-sm">
-      <span className="text-ink-muted">{label}</span>
-      <span className="truncate text-right font-medium text-ink">{value}</span>
+      <span className="flex-shrink-0 text-ink-muted">{label}</span>
+      <span className={`min-w-0 text-right font-medium ${tone ? TONE_TEXT[tone] : 'text-ink'}`}>
+        <span className="block truncate">{value}</span>
+        {note && <span className="block text-[11px] font-bold tracking-wide">{note}</span>}
+      </span>
     </div>
+  )
+}
+
+// A date that turns yellow as it gets close and red once it's passed, with the day count.
+function DateFact({ label, date, warnDays, pastWord }: { label: string; date: string | null; warnDays: number; pastWord: string }) {
+  if (!date) return null
+  const flag = flagForDate(date, warnDays)
+  const days = daysUntil(date)
+  const note =
+    flag === 'expired'
+      ? `${pastWord.toUpperCase()} ${Math.abs(days)} DAY${Math.abs(days) === 1 ? '' : 'S'} AGO`
+      : flag === 'soon'
+        ? days === 0
+          ? 'TODAY'
+          : `IN ${days} DAY${days === 1 ? '' : 'S'}`
+        : undefined
+  return (
+    <Fact label={label} value={formatDate(date)} tone={flag === 'expired' ? 'bad' : flag === 'soon' ? 'warn' : undefined} note={note} />
   )
 }
 
